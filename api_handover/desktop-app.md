@@ -125,7 +125,7 @@ của đúng phiên. Baseline thô lấy từ hai nguồn có thật:
   Khung LEAN_BACKWARD thô < −20°: 89,9%.
 - **`calib_max_trunk_deg` = 10 (đổi từ 20 theo chính số liệu này):** khung GOOD thô > 10°: chỉ 0,02% (> 20°: 0%; p99 thân thô GOOD 4,8°; baseline thân thô lớn nhất đã đo +0,9°).
   Ở ngưỡng 20° có 73% khung SLOUCH và 38,4% khung LEAN_FORWARD lọt qua; ở 10° chỉ còn 20,5% SLOUCH và 1,4% LEAN_FORWARD lọt. Nếu người dùng thật hay bị loại nhầm thì nới bằng `calib_max_trunk_deg`.
-- **Hạn chế:** chỉ 3 người, 6 phiên dataset + 2 baseline chạy thật; baseline P01_S01 có hai độ phân giải nhưng đầu so với đứng gần như nhau (21,4 và 21,6). Các ngưỡng cần chỉnh lại khi có thêm người.
+- **Hạn chế (số liệu ngưỡng ở trên tính ngày 18/10/2026):** chỉ 3 người, 6 phiên dataset + 2 baseline chạy thật; baseline P01_S01 có hai độ phân giải nhưng đầu so với đứng gần như nhau (21,4 và 21,6). Các ngưỡng cần chỉnh lại khi có thêm người.
 
 ### Còn lại
 
@@ -296,3 +296,7 @@ Gói mới có file release-layout-v1. Đóng ứng dụng rồi chạy trong Po
 Shortcut ở `%LOCALAPPDATA%/PostureMonitor/Posture Monitor.cmd`. Mỗi phiên bản có thư mục binary riêng. Cấu hình và outbox mặc định ở `%LOCALAPPDATA%/PostureMonitor/data`. Để tiếp tục dùng dữ liệu portable cũ, truyền `-DataDir` với đường dẫn thư mục portable cũ ở lần cài đầu và giữ thư mục đó. Khi người dùng mở trực tiếp gói portable không có marker đường dẫn, app dùng bố cục cạnh exe như trước. Chuyển về bản cài trước chỉ đổi tệp khởi chạy. Với thay đổi schema outbox trong một bản phát hành tương lai cần xác nhận tương thích ngược trước khi quay lui.
 
 Workflow Windows build bằng PyInstaller 6.22.3 đã dùng trong dự án, rồi chuyển artifact sang một runner mới. Smoke test mở GUI với PATH chỉ có Windows, dùng hai thư mục phát hành từ cùng artifact và kiểm hash cấu hình/outbox fixture sau khi đổi A→B→A. Môi trường không có webcam vật lý. Kiểm nguồn ngày 24/11/2026: [image Windows Server 2025](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md), [runtime PyInstaller](https://pyinstaller.org/en/stable/runtime-information.html), [action download-artifact v8.0.2](https://github.com/actions/download-artifact/releases/tag/v8.0.2).
+
+## Model v5 (29/11/2026)
+
+ONNX v5 vẫn có hai output `logit` và `posture_logits`, cùng thứ tự 6 lớp, cùng features/window/fps/threshold/angle_scale/shoulder_* với v4, nên API và app không đổi, không phải sửa code. Chỉ khác dữ liệu train (8 người thật P01–P08 + 2 người tổng hợp, 13.607 cửa sổ) và số LOSO (Transformer acc 0,995, κ 0,990, acc 6 lớp 0,970, macro-F1 6 lớp 0,932; LOSO chỉ trên 8 người thật, là mức khớp teacher RULA chứ không phải độ đúng so với nhãn người chấm). Bản v4 ở `posture_model/backup_v4/`. Chi tiết: `training/README.md`, mục "Notebook v5".

@@ -7,7 +7,7 @@ Dùng để chấm nhãn thật cho video người mới, làm chuẩn đánh gi
 
 - Video chia thành các đoạn **2,0 giây** liên tiếp từ giây 0. Phần dư cuối video ngắn hơn 2 giây bị bỏ (hai người chấm
   thấy cùng danh sách đoạn, nên ghép cặp tính κ khớp từng đoạn).
-- Nhãn: 6 lớp của model v4, tên IN HOA như `posture_config.json`: `GOOD`, `FORWARD_HEAD`, `LEAN_FORWARD`, `SLOUCH`,
+- Nhãn: 6 lớp của model (v4, v5 giữ nguyên), tên IN HOA như `posture_config.json`: `GOOD`, `FORWARD_HEAD`, `LEAN_FORWARD`, `SLOUCH`,
   `LEAN_BACKWARD`, `NECK_EXTENSION`, và `UNCLEAR` (không nhìn rõ / không chắc).
 - CSV: `video,t_start,t_end,label,rater`. `video` là tên file (không đường dẫn), nên hai người chấm hai bản sao cùng
   video ở thư mục khác nhau vẫn khớp. **Mỗi người chấm một file CSV riêng.**
