@@ -1,0 +1,278 @@
+{
+ "_source": "Kịch bản người mới (giai đoạn 2, NC-03/05/06/07/10), soạn 29/11/2026",
+ "margin_sec": 3,
+ "clips": [
+  {
+   "id": "A1",
+   "block": "A",
+   "clip": "CALIBRATION",
+   "duration": 20,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "Vỗ tay một cái, rồi ngồi thẳng, tựa lưng, nhìn giữa màn hình, giữ yên.",
+   "goal": "baseline 15 s",
+   "phases": [
+    {
+     "start": 0,
+     "label": "",
+     "check": null
+    }
+   ]
+  },
+  {
+   "id": "N1",
+   "block": "N",
+   "clip": "TU_NHIEN",
+   "duration": 1200,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "20 giây đầu ngồi chuẩn, giữ yên. Sau tiếng bíp: làm việc bình thường trên máy (gõ, đọc, xem), không cố ngồi đẹp.",
+   "goal": "20 phút làm việc tự nhiên",
+   "phases": [
+    {
+     "start": 0,
+     "label": "NGỒI CHUẨN – HIỆU CHỈNH",
+     "check": null
+    },
+    {
+     "start": 20,
+     "label": "LÀM VIỆC TỰ NHIÊN",
+     "check": null
+    }
+   ]
+  },
+  {
+   "id": "N2",
+   "block": "N",
+   "clip": "KICH_BAN",
+   "duration": 425,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "20 giây đầu ngồi chuẩn. Mỗi tiếng bíp đổi sang tư thế trên màn hình và giữ đến tiếng bíp sau (40 giây).",
+   "goal": "10 mốc × 40 s",
+   "phases": [
+    {
+     "start": 0,
+     "label": "NGỒI CHUẨN – HIỆU CHỈNH",
+     "check": null
+    },
+    {
+     "start": 20,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 60,
+     "label": "ĐƯA ĐẦU RA TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 100,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 140,
+     "label": "GÙ LƯNG + CÚI ĐẦU",
+     "check": null
+    },
+    {
+     "start": 180,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 220,
+     "label": "NGHIÊNG THÂN VỀ TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 260,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 300,
+     "label": "NGẢ HẲN RA SAU",
+     "check": null
+    },
+    {
+     "start": 340,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 380,
+     "label": "NGỬA CỔ LÊN",
+     "check": null
+    }
+   ]
+  },
+  {
+   "id": "N3",
+   "block": "N",
+   "clip": "CHE_KHUAT_ANH_SANG",
+   "duration": 200,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "20 giây đầu ngồi chuẩn. Bíp 1: làm việc bình thường. Bíp 2: người hỗ trợ tắt bớt đèn. Bíp 3: bật đèn lại, cầm cốc nước/điện thoại che trước ngực và cổ.",
+   "goal": "ánh sáng yếu, che khuất",
+   "phases": [
+    {
+     "start": 0,
+     "label": "NGỒI CHUẨN – HIỆU CHỈNH",
+     "check": null
+    },
+    {
+     "start": 20,
+     "label": "BÌNH THƯỜNG",
+     "check": null
+    },
+    {
+     "start": 80,
+     "label": "TẮT BỚT ĐÈN",
+     "check": null
+    },
+    {
+     "start": 140,
+     "label": "BẬT ĐÈN, CHE TRƯỚC NGỰC",
+     "check": null
+    }
+   ]
+  },
+  {
+   "id": "N4",
+   "block": "N",
+   "clip": "CAM_LECH_30",
+   "duration": 425,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "TRƯỚC KHI BẮT ĐẦU: xoay camera hông lệch khoảng 30° về phía trước người. Sau đó làm như clip KICH_BAN.",
+   "goal": "camera lệch 30°",
+   "phases": [
+    {
+     "start": 0,
+     "label": "NGỒI CHUẨN – HIỆU CHỈNH",
+     "check": null
+    },
+    {
+     "start": 20,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 60,
+     "label": "ĐƯA ĐẦU RA TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 100,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 140,
+     "label": "GÙ LƯNG + CÚI ĐẦU",
+     "check": null
+    },
+    {
+     "start": 180,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 220,
+     "label": "NGHIÊNG THÂN VỀ TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 260,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 300,
+     "label": "NGẢ HẲN RA SAU",
+     "check": null
+    },
+    {
+     "start": 340,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 380,
+     "label": "NGỬA CỔ LÊN",
+     "check": null
+    }
+   ]
+  },
+  {
+   "id": "N5",
+   "block": "N",
+   "clip": "CAM_CAO",
+   "duration": 425,
+   "cam": "both",
+   "cam_text": "cả hai",
+   "cue": "TRƯỚC KHI BẮT ĐẦU: đặt camera hông cao hơn vai khoảng 20 cm, chúc xuống. Sau đó làm như clip KICH_BAN.",
+   "goal": "camera cao",
+   "phases": [
+    {
+     "start": 0,
+     "label": "NGỒI CHUẨN – HIỆU CHỈNH",
+     "check": null
+    },
+    {
+     "start": 20,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 60,
+     "label": "ĐƯA ĐẦU RA TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 100,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 140,
+     "label": "GÙ LƯNG + CÚI ĐẦU",
+     "check": null
+    },
+    {
+     "start": 180,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 220,
+     "label": "NGHIÊNG THÂN VỀ TRƯỚC",
+     "check": null
+    },
+    {
+     "start": 260,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 300,
+     "label": "NGẢ HẲN RA SAU",
+     "check": null
+    },
+    {
+     "start": 340,
+     "label": "NGỒI CHUẨN",
+     "check": null
+    },
+    {
+     "start": 380,
+     "label": "NGỬA CỔ LÊN",
+     "check": null
+    }
+   ]
+  }
+ ]
+}
