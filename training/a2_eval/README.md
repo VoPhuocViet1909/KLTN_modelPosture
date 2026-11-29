@@ -1,4 +1,16 @@
-# A2–A3: đánh giá Transformer v4, Random Forest và luật góc trên người mới
+# A2–A3: đánh giá Transformer, Random Forest và luật góc trên người mới
+
+> **Cập nhật 29/11/2026 — model v5.** App đã chạy ONNX v5 (PR #52), nên `evaluate.py` mặc định dùng ONNX v5 của app và
+> `models/posture_rf_v5.joblib`. RF v5 **fit tại máy** từ `dataset_windows_v5.npz` trong `posture_model_v5.zip` (Output Kaggle
+> của notebook v5 có Phần 5b), không tải model RF từ Kaggle để tránh lệch phiên bản scikit-learn:
+>
+> ```
+> python train_rf_v5.py --npz D:\KLTN\ChayKaggle\posture_model_v5\dataset_windows_v5.npz
+> ```
+>
+> Script đối chiếu LOSO RF với `loso_random_forest` trong `posture_config.json` v5 (cách chia fold giống notebook: chỉ test người thật,
+> bỏ cửa sổ tổng hợp sinh từ người đang test); lệch quá 0,02 thì dừng, không ghi model. Các mục bên dưới nói "v4" vẫn đúng cho
+> lượt v4; với v5 chỉ thay bước "dựng dataset + train RF" bằng lệnh trên.
 
 Pipeline chạy ba cách trên cùng video cam hông 90°, so với nhãn chấm tay (công cụ A1), rồi tính chỉ số và khoảng tin cậy.
 **Trạng thái:** pipeline đã dựng và kiểm bằng code; **chưa có video người mới**, nên chưa có kết quả đánh giá thật.
@@ -9,6 +21,7 @@ Kết quả chạy thử trên P01 (đã nằm trong tập train) chỉ là ki�
 | `build_v4_dataset.py` | dựng lại bộ cửa sổ v4 tại máy từ video SIDE (P01–P03) đúng quy trình notebook v4 |
 | `compare_v4_reference.py` | đối chiếu bộ vừa dựng với `windows_info_v4.csv` và `posture_config.json` |
 | `train_rf_v4.py` | LOSO + fit Random Forest v4, so LOSO với `loso_random_forest` trong config |
+| `train_rf_v5.py` | train RF v5 tại máy từ `dataset_windows_v5.npz` (Output Kaggle), LOSO như notebook v5, đối chiếu config v5 |
 | `evaluate.py` | chạy Transformer / RF / luật góc trên video, quy về đoạn 2 s, xuất `predictions.csv`, `alerts.csv`, `run_meta.json` |
 | `metrics.py` | chỉ số mức đoạn + mức cảnh báo + bootstrap theo người |
 | `pipeline.py`, `common.py` | lõi dùng chung (import code của app, không chép) |
