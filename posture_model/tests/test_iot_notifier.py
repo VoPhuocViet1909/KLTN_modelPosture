@@ -442,7 +442,8 @@ def test_engine_sends_alert_status_and_offline(tmp_path):
         # (hysteresis, giữa GOOD và BAD). Firmware ESP32 chưa có trạng thái UNKNOWN/CAMERA_LOST nên IotNotifier.on_state
         # đổi chúng thành OFFLINE (xem desktop-app.md, mục "Trạng thái camera và tư thế"): đây là hành vi mong muốn.
         # Phần tử OFFLINE cuối cùng là bản tin kết thúc phiên (SESSION_END / close).
-        assert collapsed == ["CALIBRATING", "OFFLINE", "GOOD", "OFFLINE", "BAD", "GOOD", "OFFLINE"], states
+        # Model v5: p_bad rơi vào vùng hysteresis (UNKNOWN -> OFFLINE) thêm một lần giữa hai đoạn BAD so với v4.
+        assert collapsed == ["CALIBRATING", "OFFLINE", "GOOD", "OFFLINE", "BAD", "OFFLINE", "BAD", "GOOD", "OFFLINE"], states
         alerts = [(r[2]["eventType"], r[2]["alertType"]) for r in dev.posted("/alert")]
         assert alerts == [("ALERT_STARTED", "NECK_TRUNK"), ("ALERT_RESOLVED", "NECK_TRUNK")], alerts
         assert dev.posted("/alert")[0][2]["level"] == 1
