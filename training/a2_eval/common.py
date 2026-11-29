@@ -2,7 +2,7 @@
 
 Nguyên tắc: KHÔNG chép code của app. Mọi hàm đặc trưng, nhãn teacher, chọn lớp, bộ lọc median + debounce, ngưỡng
 đều được import từ `posture_model/`. Chỉ hai thứ nằm ở đây vì app không có sẵn: (1) dựng nhãn lớp phụ theo từng khung
-(`frame_class`, đúng như notebook v4) và (2) cắt cửa sổ/ghi cache landmark ở chế độ ngoại tuyến.
+(`frame_class`, đúng như notebook v4/v5, hai bản giống nhau) và (2) cắt cửa sổ/ghi cache landmark ở chế độ ngoại tuyến.
 """
 import hashlib
 import json
@@ -26,7 +26,7 @@ from quality import ANGLE_KEYS, angles_ok  # noqa: E402
 MODEL_CFG_PATH = PM / "posture_config.json"
 ONNX_PATH = PM / "posture_transformer.onnx"
 POSE_TASK_PATH = PM / "pose_landmarker_full.task"
-DEFAULT_RF_PATH = HERE / "models" / "posture_rf_v4.joblib"
+DEFAULT_RF_PATH = HERE / "models" / "posture_rf_v5.joblib"   # app đang chạy ONNX v5; RF v5 do train_rf_v5.py tạo
 
 FEATURES = pf.FEATURES
 TARGET_FPS = 10

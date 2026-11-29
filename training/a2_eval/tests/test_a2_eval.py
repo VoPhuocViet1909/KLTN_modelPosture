@@ -303,3 +303,39 @@ def test_markdown_renders():
     res = M.compute(_person_rows("A", True) + _person_rows("B", False), [], 5, n_boot=50)
     md = M.to_markdown(res)
     assert "Accuracy (đoạn)" in md and "Ma trận nhầm lẫn — rf" in md and "**SLOUCH**" in md
+
+
+# ---------------------------------------------------------------- train_rf_v5: LOSO đúng cách notebook v5
+def test_train_rf_v5_loso_excludes_synthetic_from_test_person(monkeypatch, tmp_path):
+    import train_rf_v5 as R
+    rng = np.random.default_rng(0)
+    G = np.array(["P01"] * 40 + ["P02"] * 40 + ["P03"] * 40 + ["P04_SYN"] * 40)
+    S = np.array(["P01"] * 40 + ["P02"] * 40 + ["P03"] * 40 + ["P01"] * 20 + ["P02"] * 20)
+    y = np.tile([0, 1], 80)
+    c = np.where(y == 1, 1, 0)
+    X = rng.normal(size=(160, 20, 6)).astype(np.float32) + y[:, None, None]
+    seen = []
+    real_fit = R.fit_pair
+
+    def spy(Xtr, ytr, ctr):
+        seen.append(len(Xtr))
+        return real_fit(Xtr, ytr, ctr)
+
+    monkeypatch.setattr(R, "fit_pair", spy)
+    res, cm = R.loso_v5(X, y, c, G, S, len(CLASSES))
+    assert sorted(res) == ["P01", "P02", "P03"]                 # không test trên người tổng hợp
+    # fold P01: train = P02 + P03 + 20 cửa sổ tổng hợp từ P02 (bỏ 20 cửa sổ sinh từ P01)
+    assert seen == [100, 100, 120]
+    assert cm.sum() == 120
+
+    npz = tmp_path / "d.npz"
+    np.savez(npz, X=X, Y=y, C=c, G=G, S=S, classes=np.array(CLASSES))
+    cfg = dict(C.load_model_cfg(), loso_random_forest={p: dict(r) for p, r in res.items()})
+    cfgp = tmp_path / "cfg.json"
+    cfgp.write_text(__import__("json").dumps(cfg), encoding="utf-8")
+    assert R.main(["--npz", str(npz), "--config", str(cfgp), "--out", str(tmp_path / "m")]) == 0
+    assert (tmp_path / "m" / "posture_rf_v5.joblib").exists()
+    cfg["loso_random_forest"]["P01"]["acc"] -= 0.5             # lệch -> dừng, không ghi model
+    cfgp.write_text(__import__("json").dumps(cfg), encoding="utf-8")
+    assert R.main(["--npz", str(npz), "--config", str(cfgp), "--out", str(tmp_path / "m2")]) == 2
+    assert not (tmp_path / "m2" / "posture_rf_v5.joblib").exists()
