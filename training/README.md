@@ -47,3 +47,22 @@ Notebook huấn luyện lại: [`notebook_v4_retrain_kaggle.ipynb`](notebook_v4_
 - **Đầu 6 lớp:** chưa dùng trong app. Luật lớp phụ còn nhầm NECK_EXTENSION↔LEAN_BACKWARD và LEAN_FORWARD↔SLOUCH.
 - **Ngưỡng vai:** giữ 3,5°/2,5°. Gợi ý trong `shoulder_suggest_v4.json` (nghiêng vai bật 4,55/tắt 3,185; nâng vai bật 0,055/tắt 0,038, suy từ clip cam trước) **chưa áp dụng**.
 - Số liệu trên là kết quả do notebook báo, chưa tái huấn luyện lại trong repo này.
+
+## Notebook v5 – 29/11/2026
+
+Notebook: [`notebook_v5_8nguoi_kaggle.ipynb`](notebook_v5_8nguoi_kaggle.ipynb) (bản đã chạy thành công trên Kaggle: notebook `notebookd9c592e368`, Version 4, 635 s, GPU T4, dùng cache landmark). SHA-256: `3a2f115703e14fcbcfa614b2ff225815ca104f8cbf1accdd6ad7ce5cdaf9435f`.
+Model vào app bằng PR #52; bản v4 ở `posture_model/backup_v4/`. Hướng dẫn chạy: `ChayKaggle/HuongDan_Kaggle_v5.md`.
+
+- **Dữ liệu:** 8 người thật (P01–P08) quay bằng `video_tach` + 2 người tổng hợp (P09_SYN, P10_SYN) tạo bằng tăng cường dữ liệu khung xương, không có video. Tổng 13.607 cửa sổ (10.944 thật + 2.663 tổng hợp).
+- **LOSO chỉ tính trên 8 người thật** (người tổng hợp chỉ nằm trong tập train):
+
+| Mô hình | Dữ liệu train | Accuracy | κ | Độ nhạy BAD | Độ đặc hiệu GOOD | Acc 6 lớp | Macro-F1 6 lớp |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Transformer | thật + tổng hợp | 0,995 | 0,990 | 0,994 | 0,997 | 0,970 | 0,932 |
+| Transformer | chỉ thật | 0,992 | 0,984 | 0,991 | 0,993 | 0,967 | 0,929 |
+| Random Forest | thật + tổng hợp | 0,996 | 0,991 | 0,999 | 0,992 | 0,990 | 0,962 |
+| Random Forest | chỉ thật | 0,995 | 0,991 | 0,999 | 0,991 | 0,989 | 0,962 |
+
+- **Vì sao train chạy trong tiến trình con (`posture_train_worker.py`):** ở lần train đầu trên Kaggle (torch 2.11+cu130, GPU T4), kernel chết (`DeadKernelError`) ngay sau `===== LOSO ...`; các Version 1–3 đều lỗi như vậy. Mỗi lần train giờ chạy trong tiến trình con chỉ nạp torch; con chết thì tự chuyển sang CPU (ép CPU bằng `KLTN_DEV=cpu` hoặc `FORCE_DEV = 'cpu'`).
+- **Cách hiểu số LOSO:** đây là mức khớp với teacher RULA (nhãn tính từ chính các góc đầu vào), **không phải độ đúng so với nhãn người chấm**. Không dùng làm "độ chính xác nhận diện tư thế" trong báo cáo.
+- `posture_features.py` của v5 giống hệt bản của app; ngưỡng lệch vai giữ 3,5°/2,5° (gợi ý 4,6°/3,2° trong `shoulder_suggest_v5.json` chờ thử camera thật).
