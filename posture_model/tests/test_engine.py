@@ -201,9 +201,35 @@ def test_front_open_failure_is_explicit_and_releases_both():
             def isOpened(self): return self.source != "0"
             def release(self): self.closed = True
         eng._open_cam = Capture
+        eng._cam_profile = lambda: {}
         eng.run_guarded()
         assert rec.finished[0] == "error" and "camera trước" in rec.errors[0]
         assert len(opened) == 2 and all(c.closed for c in opened)
+
+
+def test_open_role_uses_cam_profile_then_falls_back():
+    from recording import capture
+    from recording.capture import CamConfig
+    with tempfile.TemporaryDirectory() as d:
+        eng = PostureEngine(dataclasses.replace(_opts(d, "unused"), side_video=None), notifier=QuietNotifier(), listener=Rec())
+        legacy, got = [], []
+        eng._open_cam = lambda v: legacy.append(v) or "legacy"
+        cfg = CamConfig("MSMF", "MJPG", (1280, 720))
+
+        class Cap:
+            def __init__(self, ok): self.ok = ok
+            def isOpened(self): return self.ok
+            def release(self): pass
+        orig = capture.open_camera
+        try:
+            capture.open_camera = lambda v, c: got.append((v, c)) or Cap(True)
+            eng._cam_profile = lambda: {"side": cfg}
+            assert isinstance(eng._open_role("1", "side"), Cap) and got == [(1, cfg)] and not legacy
+            assert eng._open_role("0", "front") == "legacy" and legacy == ["0"]   # role không có trong profile
+            capture.open_camera = lambda v, c: Cap(False)
+            assert eng._open_role("1", "side") == "legacy"                        # profile mở lỗi: về cách cũ
+        finally:
+            capture.open_camera = orig
 
 
 if __name__ == "__main__":

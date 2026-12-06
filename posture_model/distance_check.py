@@ -22,6 +22,8 @@ import numpy as np
 
 from distance import EyeDistance, IRIS_MM, IPD_MM
 from realtime_posture import PoseDetector
+from recording.capture import open_camera
+from recording.check_cams import load_profile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -31,13 +33,20 @@ def main():
     ap.add_argument("--cam", default="0")
     ap.add_argument("--hfov", type=float, default=63.0)
     ap.add_argument("--focal", type=float, default=None)
+    ap.add_argument("--no-profile", action="store_true", help="không dùng recording/cam_profile.json")
     ap.add_argument("--out", default=os.path.join(HERE, "distance_check.csv"))
     a = ap.parse_args()
 
     cam = int(a.cam) if a.cam.isdigit() else a.cam
-    cap = cv2.VideoCapture(cam, cv2.CAP_DSHOW) if isinstance(cam, int) and os.name == "nt" else cv2.VideoCapture(cam)
+    cfg = None if a.no_profile or not isinstance(cam, int) else load_profile().get("front")
+    if cfg is not None:                                  # cùng cấu hình với app/record_session (cam_profile.json của --check-cams)
+        cap = open_camera(cam, cfg)
+    else:
+        cap = cv2.VideoCapture(cam, cv2.CAP_DSHOW) if isinstance(cam, int) and os.name == "nt" else cv2.VideoCapture(cam)
     if not cap.isOpened():
         raise SystemExit("Không mở được camera")
+    print(f"Camera {cam}: {cfg.label() if cfg else 'DSHOW/mặc định'}, cỡ hình thật "
+          f"{int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))}x{int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))}")
     ed = EyeDistance(os.path.join(HERE, "face_landmarker.task"), hfov_deg=a.hfov)
     ed.focal = a.focal
     pose = PoseDetector(os.path.join(HERE, "pose_landmarker_full.task"))
