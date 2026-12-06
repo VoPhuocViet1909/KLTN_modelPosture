@@ -335,6 +335,25 @@ class PostureEngine:
             c.release()
         return cv2.VideoCapture(v)
 
+    def _cam_profile(self):
+        """{'side': CamConfig, 'front': CamConfig} từ recording/cam_profile.json (kết quả --check-cams); {} nếu chưa có."""
+        try:
+            from recording.check_cams import load_profile
+            return load_profile()
+        except Exception:                                    # thiếu gói recording hoặc file hỏng: dùng cách mở cũ
+            return {}
+
+    def _open_role(self, v, role):
+        """Mở camera theo profile của máy (backend/MJPG/cỡ hình) nếu có; không có hoặc mở lỗi thì quay về _open_cam."""
+        cfg = self._cam_profile().get(role)
+        if cfg is not None and str(v).lstrip("-").isdigit():
+            from recording.capture import open_camera
+            c = open_camera(int(v), cfg)
+            if c.isOpened():
+                return c
+            c.release()
+        return self._open_cam(v)
+
     def _setup(self):
         o, cfg = self.o, self.cfg
         self.sess = ort.InferenceSession(os.path.join(HERE, "posture_transformer.onnx"),
@@ -346,12 +365,12 @@ class PostureEngine:
 
         self.use_video = o.side_video is not None
         is_off = lambda v: (int(v) if str(v).lstrip("-").isdigit() else v) == -1
-        self.cap_s = cv2.VideoCapture(o.side_video) if self.use_video else self._open_cam(o.side)
+        self.cap_s = cv2.VideoCapture(o.side_video) if self.use_video else self._open_role(o.side, "side")
         if not self.cap_s.isOpened():
             raise EngineError("Không mở được camera hông. Kiểm tra dây cắm, quyền camera và đóng ứng dụng đang dùng camera.")
         self.cap_f = None
         if o.front_video or (not self.use_video and not is_off(o.front)):
-            self.cap_f = cv2.VideoCapture(o.front_video) if o.front_video else self._open_cam(o.front)
+            self.cap_f = cv2.VideoCapture(o.front_video) if o.front_video else self._open_role(o.front, "front")
             if not self.cap_f.isOpened():
                 raise EngineError("Không mở được camera trước. Kiểm tra kết nối, quyền camera hoặc tắt camera trước trong thiết lập.")
         self.det_s = PoseDetector(task)
