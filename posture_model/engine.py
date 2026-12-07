@@ -393,7 +393,7 @@ class PostureEngine:
         if self.auth is not None and o.workspace_db:
             self.elog.listeners.append(self._save_profile_calibration)
         if self.iot is not None:
-            self.elog.listeners.append(self.iot.on_event)
+            self.elog.listeners.append(self._relay_iot_event)
 
         # gửi dữ liệu
         if o.send:
@@ -463,6 +463,9 @@ class PostureEngine:
     def _relay_alert(self, ev):
         if ev.get("notify"):
             self.listener.on_alert(ev)
+
+    def _relay_iot_event(self, ev):
+        self.iot.on_event(ev, posture_class=(self.snap or {}).get("postureClass"))
 
     def _emit(self, events):
         if events:
@@ -832,13 +835,14 @@ class PostureEngine:
                                 snap.update(neck=ang["neck"], trunk=ang["trunk"], headPitch=ang["head_pitch"])
                             snap.update(pBad=p_med, rulaB=None if rula_lab is None or not np.isfinite(rula_lab)
                                         else int(rula_lab))
-                            emit(tr_neck.update(bad, now))
+                            neck_events = tr_neck.update(bad, now)
                             mp = posture_class.mean_probs(pc_hist)
                             snap.update(postureProbs=posture_class.probs_dict(mp, self.posture_classes),
                                         postureClass=posture_class.pick_posture_class(
                                             mp, self.posture_classes,
                                             "BAD" if tr_neck.status in ("BAD", "CANH BAO")
                                             else "GOOD" if tr_neck.status == "GOOD" else None))
+                            emit(neck_events)
 
                     # ---- nhánh 2: lệch vai (+ nhún vai khi bật shoulder_raise_on)
                     if sample_f and tilt_base is not None:

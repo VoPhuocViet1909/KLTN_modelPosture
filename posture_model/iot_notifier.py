@@ -235,13 +235,15 @@ class IotNotifier:
             pass
 
     # ---------------------------------------------------------------- engine gọi
-    def on_event(self, ev):
+    def on_event(self, ev, posture_class=None):
         try:
             if not self.enabled:
                 return
             kind, alert_type = ev.get("eventType"), ev.get("alertType")
             if kind in ALERT_EVENTS and ev.get("notify") and alert_type:
                 body = dict(eventType=kind, alertType=alert_type, level=max(1, min(3, int(ev.get("level") or 1))))
+                if alert_type == "NECK_TRUNK" and posture_class and posture_class != "GOOD":
+                    body["postureClass"] = posture_class
                 if ev.get("sittingMin") is not None:
                     body["sittingMin"] = ev["sittingMin"]
                 dist = (ev.get("snapshot") or {}).get("distanceCm")

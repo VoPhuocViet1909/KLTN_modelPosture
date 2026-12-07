@@ -92,17 +92,19 @@ def test_event_mapping(tmp_path):
     dev = FakeDevice()
     n = make(dev.url, tmp_path)
     try:
-        n.on_event(ev("ALERT_STARTED", "TOO_CLOSE", snapshot=dict(distanceCm=38.5, neck=1.0)))
+        n.on_event(ev("ALERT_STARTED", "TOO_CLOSE", snapshot=dict(distanceCm=38.5, neck=1.0)), posture_class="SLOUCH")
         n.on_event(ev("ALERT_REPEATED", level=2))
         n.on_event(ev("REMINDER", "SIT_TOO_LONG", sittingMin=61.5, level=2))
         n.on_event(dict(eventType="ALERT_RESOLVED", alertType="NECK_TRUNK", level=2, notify=False))
         n.on_event(dict(eventType="SESSION_END"))
-        assert wait_for(lambda: len(dev.posted("/alert")) == 4 and len(dev.posted("/status")) == 1)
+        n.on_event(ev("ALERT_STARTED"), posture_class="SLOUCH")
+        assert wait_for(lambda: len(dev.posted("/alert")) == 5 and len(dev.posted("/status")) == 1)
         bodies = [r[2] for r in dev.posted("/alert")]
         assert bodies[0] == dict(eventType="ALERT_STARTED", alertType="TOO_CLOSE", level=1, distanceCm=38.5)
         assert bodies[1] == dict(eventType="ALERT_REPEATED", alertType="NECK_TRUNK", level=2)
         assert bodies[2] == dict(eventType="REMINDER", alertType="SIT_TOO_LONG", level=2, sittingMin=61.5)
         assert bodies[3] == dict(eventType="ALERT_RESOLVED", alertType="NECK_TRUNK")
+        assert bodies[4] == dict(eventType="ALERT_STARTED", alertType="NECK_TRUNK", level=1, postureClass="SLOUCH")
         assert dev.posted("/status")[0][2]["state"] == "OFFLINE"
     finally:
         n.close()
