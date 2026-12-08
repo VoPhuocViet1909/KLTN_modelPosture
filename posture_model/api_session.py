@@ -236,6 +236,13 @@ class ApiSession:
         if parsed.path == '/api/v1/config/me/devices/current' and method == 'GET':
             query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
             return set(query) == {'deviceId'} and len(query['deviceId']) == 1 and re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}', query['deviceId'][0]) is not None
+        if parsed.path.startswith('/api/v1/config/me/') and re.fullmatch(
+                r'workspaces/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/setup(?:/technical)?', path):
+            if path.endswith('/technical'):
+                return method == 'PUT' and not parsed.query
+            query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+            return method == 'GET' and set(query) == {'deviceKey'} and len(query['deviceKey']) == 1 and (
+                re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', query['deviceKey'][0]) is not None)
         if parsed.query or not parsed.path.startswith('/api/v1/config/me/'):
             return False
         parts = path.split('/')

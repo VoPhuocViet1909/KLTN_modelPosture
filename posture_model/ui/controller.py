@@ -195,6 +195,8 @@ class AppController(QObject):
             return
         mode = self.mode
         camera_opts = getattr(self.engine, 'o', self.opts)
+        auth = self.auth
+        workspace_id = self._workspace_selection['workspaceId']
         self.window.btn_setup.setEnabled(False)
 
         def configure():
@@ -211,10 +213,18 @@ class AppController(QObject):
                 self.opts = dataclasses.replace(self.opts, side=side, front=front,
                                                 side_video=None, front_video=None)
                 self.cfg.values["api_base_url"] = server
-                if mode == 'session' and self.auth:
+                if mode == 'session' and auth is not None and self.auth is auth:
                     from alerts import machine_device_id
                     try:
-                        self._workspace_profiles().save_cameras(self.auth, machine_device_id(), self._workspace_selection['workspaceId'], side, front, self.cfg.profile)
+                        profiles = self._workspace_profiles()
+                        profiles.save_cameras(auth, machine_device_id(), workspace_id, side, front, self.cfg.profile)
+                        if workspace_id:
+                            from workspace_setup import WorkspaceSetup
+                            setup = WorkspaceSetup(profiles.path)
+                            cameras = profiles.cameras(auth, machine_device_id(), workspace_id)
+                            context = setup.select(auth, machine_device_id(), workspace_id, cameras)
+                            if dialog.checked_cameras and dialog.checked_cameras[:2] == (side, front):
+                                setup.confirm(context, 'CAMERA', dialog.checked_cameras[2])
                     except (OSError, ValueError, sqlite3.Error):
                         self.window.hint.setText('Chưa lưu được lựa chọn camera theo vị trí. Kiểm tra quyền ghi trước khi thiết lập lại.')
             self._leaving = False
@@ -404,12 +414,20 @@ class AppController(QObject):
                 profiles.save_cameras(auth, machine_device_id(), selected['workspaceId'], opts.side, opts.front, CAMERA_DEFAULTS)
             self._workspace_selection = selected
             opts = dataclasses.replace(opts, workspace_id=selected['workspaceId'], workspace_name=selected['name'], workspace_db=profiles.path)
+            if selected['workspaceId'] and not opts.side_video and not opts.front_video:
+                from workspace_profiles import camera_value
+                from workspace_setup import WorkspaceSetup
+                setup = WorkspaceSetup(profiles.path)
+                context = setup.select(auth, machine_device_id(), selected['workspaceId'],
+                                       cameras or camera_value(opts.side, opts.front, CAMERA_DEFAULTS))
+                opts = dataclasses.replace(opts, setup_context=context)
         except (OSError, ValueError, KeyError, sqlite3.Error):
             self._workspace_selection = dict(workspaceId=None, name='Chưa đọc được hồ sơ trên máy')
             self.window.hint.setText('Chưa đọc được hồ sơ camera. Phiên này dùng cấu hình mặc định và đo lại; kiểm tra quyền đọc/ghi trên máy.')
         self._telemetry_path = opts.outbox
         self._run_engine(opts, auth, config_sync, "session")
         self.window.set_account(auth.email or auth.name)
+        self._sync_commands()
 
     def _research_db(self, auth):
         """CSDL nghiên cứu theo (máy chủ, tài khoản): đổi người dùng không mang cờ sang người khác."""
@@ -694,7 +712,7 @@ class AppController(QObject):
             self._progress_queue().remember_episode(self.auth, event)
 
     def _sync_commands(self):
-        if not self.auth or self._leaving or self.mode != 'session' or self._command_busy or self._commands is None:
+        if not self.auth or self._leaving or self.mode != 'session' or self._command_busy:
             return
         auth, stop = self.auth, self._command_stop
         self._command_busy = True
@@ -704,7 +722,14 @@ class AppController(QObject):
             if self.auth is auth and self._progress_dialog is not None and self._progress_dialog.isVisible():
                 self._progress_dialog.refresh()
 
-        self._track(Task(lambda: self._commands.flush(auth, stop)), finished, finished)
+        def flush():
+            from workspace_setup import WorkspaceSetup
+            setup = WorkspaceSetup(self._workspace_profiles().path)
+            setup.flush(auth, machine_device_id(), stop)
+            if self._commands is not None and not stop.is_set():
+                self._commands.flush(auth, stop)
+
+        self._track(Task(flush), finished, finished)
 
     def show_progress(self):
         if not self.auth or self.mode != 'session':

@@ -17,6 +17,7 @@ from ui.bridge import Task
 from ui.camera_view import _qimage
 from ui.tokens import labels
 from ui.widgets import ConnectionDot
+from workspace_setup import now
 
 
 def preferences():
@@ -81,6 +82,7 @@ class SetupDialog(QDialog):
         self.task = None
         self.server_editable = server_editable
         self.result_values = None
+        self.checked_cameras = None
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -159,7 +161,8 @@ class SetupDialog(QDialog):
         caption.setWordWrap(True)
         lay.addWidget(caption)
         next_step = QLabel("Tiếp theo: ngồi thẳng, giữ yên để hiệu chỉnh. Nếu không dùng camera trước, "
-                           "ứng dụng sẽ không đo lệch vai và khoảng cách mắt–màn hình.")
+                           "ứng dụng sẽ không đo lệch vai và khoảng cách mắt–màn hình. "
+                           "Lưu lựa chọn vừa kiểm tra để đồng bộ kết quả cho vị trí đang dùng.")
         next_step.setWordWrap(True)
         next_step.setObjectName("note")
         lay.addWidget(next_step)
@@ -329,6 +332,7 @@ class SetupDialog(QDialog):
                         self.server.text().strip())
 
     def clear_images(self):
+        self.checked_cameras = None
         for image in self.images:
             image.setText("Chưa có ảnh kiểm tra")
         self.error.clear()
@@ -345,14 +349,15 @@ class SetupDialog(QDialog):
         self.check.setText("Đang kiểm tra…")
         for w in (self.side, self.front, self.server, self.check, self.buttons):
             w.setEnabled(False)
-        self.task = Task(lambda: snapshots(side, front), self)
+        self.task = Task(lambda: (snapshots(side, front), (side, front, now())), self)
         self.task.done.connect(self.show_images)
         self.task.failed.connect(self.show_error)
         self.task.finished.connect(self.preview_finished)
         self.task.start()
 
     @Slot(object)
-    def show_images(self, images):
+    def show_images(self, result):
+        images, self.checked_cameras = result
         for label, image in zip(self.images, images):
             if image is None:
                 label.setText("Camera trước đã tắt")
