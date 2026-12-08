@@ -41,18 +41,23 @@ def _http_kind(error):
         pass
     if error.code == 403 or code.startswith("ORGANIZATION_"):
         return "inactive"
+    if code in ("AUTH_MFA_REQUIRED", "AUTH_MFA_INVALID", "AUTH_MFA_RATE_LIMITED"):
+        return code.removeprefix("AUTH_").lower()
     if error.code == 401:
         return "invalid"
     return "server" if error.code >= 500 else "rejected"
 
 
 class ApiSession:
-    def __init__(self, base_url, email, password, on_tokens=None):
+    def __init__(self, base_url, email, password, on_tokens=None, code=None):
         self._init_common(base_url, on_tokens)
         if not email or not password:
             raise AuthError("Email and password are required")
         self.email = email
-        self._update(self._exchange("login", dict(email=email, password=password)), login=True)
+        credentials = {"email": email, "password": password}
+        if code:
+            credentials["code"] = code
+        self._update(self._exchange("login", credentials), login=True)
 
     def _init_common(self, base_url, on_tokens=None):
         base = urllib.parse.urlsplit(base_url or "")

@@ -37,12 +37,18 @@ def describe(error, base_url, context="login"):
         return f"Không kết nối được máy chủ ({_host(base_url)}). Kiểm tra mạng hoặc địa chỉ máy chủ rồi thử lại."
     if kind == "server":
         return MSG_SERVER
+    if kind == "mfa_required":
+        return "Nhập mã từ ứng dụng xác thực hoặc mã dự phòng."
+    if kind == "mfa_invalid":
+        return "Mã xác thực sai, hết hạn hoặc đã được dùng."
+    if kind == "mfa_rate_limited":
+        return "Bạn đã thử nhiều lần. Hãy đợi 5 phút."
     if kind == "invalid":
         return {"login": MSG_INVALID_LOGIN, "resume": MSG_EXPIRED, "runtime": MSG_LOST_INVALID}[context]
     return MSG_INVALID_LOGIN if context == "login" else MSG_EXPIRED
 
 
-def login(base_url, email, password, store=None, remember=False):
+def login(base_url, email, password, store=None, remember=False, code=None):
     """Đăng nhập. Thành công -> ApiSession. Ghi nhớ: lưu refresh token vào keyring và cập nhật mỗi lần token xoay vòng.
     Không ghi nhớ: xóa phiên cũ trong keyring (để lần mở sau không tự vào bằng tài khoản khác)."""
     if not base_url:
@@ -50,7 +56,7 @@ def login(base_url, email, password, store=None, remember=False):
     if not email or not password:
         raise AuthError("Email and password are required", "invalid")
     on_tokens = store.update_refresh if (store and remember) else None
-    auth = ApiSession(base_url, email.strip(), password, on_tokens=on_tokens)
+    auth = ApiSession(base_url, email.strip(), password, on_tokens=on_tokens, code=code)
     if store is not None:
         if remember:
             store.save(auth.base_url, email.strip(), auth.refresh_token)

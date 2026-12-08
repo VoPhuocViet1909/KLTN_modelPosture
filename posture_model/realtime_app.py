@@ -156,7 +156,15 @@ def main():
     auth = None
     if a.login:
         try:
-            auth = ApiSession(cfg["api_base_url"], input("API email: ").strip(), getpass.getpass("API password: "))
+            email = input("API email: ").strip()
+            password = getpass.getpass("API password: ")
+            try:
+                auth = ApiSession(cfg["api_base_url"], email, password)
+            except AuthError as error:
+                if error.kind != "mfa_required":
+                    raise
+                code = getpass.getpass("Mã xác thực hoặc mã dự phòng: ").strip()
+                auth = ApiSession(cfg["api_base_url"], email, password, code=code)
         except (AuthError, EOFError):
             raise SystemExit("Đăng nhập không thành công; kiểm tra địa chỉ API và tài khoản") from None
     config_sync = None
