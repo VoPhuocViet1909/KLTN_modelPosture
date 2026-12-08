@@ -39,7 +39,7 @@ def main():
         assert profiles.selection(other,device)['workspaceId'] is None
         assert WorkspaceProfiles(path).cameras(auth,device,'home')['settings']['camera_focal_px'] == 800
         event = dict(eventType='CALIBRATED',ts='2026-11-13T00:00:00Z',baseline=dict(neck=20,trunk=0,headPitch=0), focalPx=800)
-        engine = SimpleNamespace(o=SimpleNamespace(workspace_db=path,workspace_id='home'), auth=auth,elog=SimpleNamespace(device_id=device))
+        engine = SimpleNamespace(o=SimpleNamespace(workspace_db=path,workspace_id='home',setup_context=None), auth=auth,elog=SimpleNamespace(device_id=device))
         PostureEngine._save_profile_calibration(engine,event)
         with closing(sqlite3.connect(path)) as db:
             recorded = json.loads(db.execute('SELECT calibration FROM profiles').fetchone()[0])
@@ -63,12 +63,12 @@ def main():
     session.token = lambda **kwargs: 'synthetic-token'
     session._opener = SimpleNamespace(open=lambda req, **kwargs: calls.append(req.full_url) or io.BytesIO(b'{}'))
     key = '11111111-1111-4111-8111-111111111111'
-    for path, method in [('workspaces?page=0&size=100','GET'),('devices/current?deviceId='+device,'GET'),('devices/'+key,'PUT'),('devices/'+key+'/heartbeat','POST')]:
+    for path, method in [('workspaces?page=0&size=100','GET'),('devices/current?deviceId='+device,'GET'),('devices/'+key,'PUT'),('devices/'+key+'/heartbeat','POST'),('workspaces/'+key+'/setup?deviceKey='+key,'GET'),('workspaces/'+key+'/setup/technical','PUT')]:
         session.open(urllib.request.Request(auth.base_url+'/api/v1/config/me/'+path,method=method)).close()
-    assert len(calls)==4
+    assert len(calls)==6
     for url, method in [('http://two.invalid/api/v1/config/me/workspaces','GET'),(auth.base_url+'/api/v1/config/me/devices/'+key+'/heartbeat?owner=other','POST'),(auth.base_url+'/api/v1/config/me/devices/current?deviceId=../other','GET'),(auth.base_url+'/api/v1/config/me/workspaces/'+key,'DELETE')]:
         rejected(lambda: session.open(urllib.request.Request(url,method=method)))
-    assert len(calls)==4
+    assert len(calls)==6
     current = dict(device=dict(deviceKey=key,deviceId=device,name='PC',workspaceId=None,status='ACTIVE',version=1),workspace=None)
     validate_current(current,device)
     rejected(lambda: validate_current(current,'foreign-device'))

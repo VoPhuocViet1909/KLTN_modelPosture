@@ -107,6 +107,7 @@ class EngineOptions:
     workspace_id: str = None
     workspace_name: str = 'Chưa gán vị trí'
     workspace_db: str = None
+    setup_context: object = None
     render_legacy: bool = False        # vẽ vis_side/vis_front kiểu OpenCV cũ (CLI); Qt tự vẽ nên để False
     research_db: str = None            # CSDL chế độ nghiên cứu theo (máy chủ, tài khoản); None = không dùng
     send: bool = True                  # False = chế độ không đăng nhập: chỉ nhắc tại chỗ, không ghi outbox, không gửi
@@ -459,6 +460,9 @@ class PostureEngine:
         if event.get('eventType') == 'CALIBRATED':
             from workspace_profiles import WorkspaceProfiles
             WorkspaceProfiles(self.o.workspace_db).save_calibration(self.auth, self.elog.device_id, self.o.workspace_id, event)
+            if self.o.setup_context is not None and not self._front_off:
+                from workspace_setup import WorkspaceSetup, now
+                WorkspaceSetup(self.o.workspace_db).confirm(self.o.setup_context, 'CALIBRATION', now())
 
     def _relay_alert(self, ev):
         if ev.get("notify"):
