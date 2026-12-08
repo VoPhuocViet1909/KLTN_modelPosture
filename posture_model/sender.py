@@ -64,6 +64,9 @@ class Sender(threading.Thread):
         self._held = None               # mục đã lấy khỏi hàng đợi nhưng chưa ghi được vào SQLite
         self.storage_error = None       # lỗi ghi Outbox gần nhất (None = đang ghi được)
         self.storage_retry_sec = 2.0    # đang lỗi ghi: bao lâu thử ghi lại một lần
+        self.purge_sent_days = 7        # quy định lưu trữ (NC-13.01): mục đã gửi giữ tối đa 7 ngày rồi xoá
+        self.purge_every_sec = 3600.0   # bao lâu dọn một lần; lần đầu ngay vòng đầu tiên
+        self._last_purge = None
 
     # ------------------------------------------------------------------ gọi từ vòng lặp camera
     def enqueue_event(self, ev):
@@ -122,6 +125,7 @@ class Sender(threading.Thread):
         ghi nhận lỗi để giao diện/chẩn đoán báo đúng, giữ mục chưa ghi và thử lại ở vòng sau."""
         try:
             self._drain()
+            self._maybe_purge()
             if self.base_url and (final or not self._halt.is_set()):
                 if not final:
                     self._maybe_probe()
@@ -171,6 +175,16 @@ class Sender(threading.Thread):
                 if errs:
                     print(f"[sender] {kind} {item_id} sai schema, không gửi:", errs[:3])
                     self.outbox.mark_dead([(item_id, "; ".join(errs[:5]))])
+
+    def _maybe_purge(self):
+        """Xoá mục ĐÃ GỬI quá purge_sent_days ngày. Mục chờ gửi và mục dead không bị xoá ở đây."""
+        now = time.time()
+        if self._last_purge is not None and now - self._last_purge < self.purge_every_sec:
+            return
+        self._last_purge = now
+        purge = getattr(self.outbox, "purge_sent", None)
+        if purge is not None:
+            purge(self.purge_sent_days)
 
     def _maybe_probe(self):
         """Đang mất mạng: 15 giây hỏi /health một lần, có mạng lại thì bỏ thời gian chờ backoff."""
