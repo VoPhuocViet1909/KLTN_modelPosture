@@ -335,11 +335,11 @@ class AppController(QObject):
         elif message:
             lg.show_error(message)
 
-    def _on_login_submit(self, email, password, remember):
+    def _on_login_submit(self, email, password, remember, code):
         lg = self.window.login
         lg.set_busy(True)
         base = self.base_url
-        self._track(Task(lambda: login_service.login(base, email, password, self.store, remember)),
+        self._track(Task(lambda: login_service.login(base, email, password, self.store, remember, code)),
                     lambda auth: self._on_logged_in(auth, remember),
                     lambda e: self._on_login_failed(e, base))
 
@@ -351,6 +351,7 @@ class AppController(QObject):
         lg = self.window.login
         lg.set_busy(False)
         if isinstance(error, AuthError):
+            lg.set_factor_required(error.kind in ("mfa_required", "mfa_invalid", "mfa_rate_limited"))
             lg.show_error(login_service.describe(error, base, "login"))
         else:
             lg.show_error(f"Có lỗi không mong đợi khi đăng nhập: {error}")

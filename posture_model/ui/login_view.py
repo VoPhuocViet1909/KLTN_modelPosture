@@ -10,7 +10,7 @@ from ui.widgets import PlumbLine
 
 
 class LoginView(QFrame):
-    loginRequested = Signal(str, str, bool)      # email, mật khẩu, ghi nhớ
+    loginRequested = Signal(str, str, bool, str)  # email, mật khẩu, ghi nhớ, mã xác thực
     localRequested = Signal()
 
     def __init__(self, parent=None):
@@ -53,6 +53,15 @@ class LoginView(QFrame):
         self.password.setMinimumHeight(44)
         lay.addWidget(self.password)
         lay.addSpacing(4)
+        self.code_label = self._label("Mã xác thực hoặc mã dự phòng")
+        self.code = QLineEdit()
+        self.code.setMinimumHeight(44)
+        self.code.setMaxLength(43)
+        self.code.setAccessibleName(self.code_label.text())
+        self.code_label.setBuddy(self.code)
+        lay.addWidget(self.code_label)
+        lay.addWidget(self.code)
+        self.set_factor_required(False)
         self.remember = QCheckBox("Ghi nhớ đăng nhập")
         self.remember.setChecked(True)
         lay.addWidget(self.remember)
@@ -103,7 +112,10 @@ class LoginView(QFrame):
         self.email.returnPressed.connect(self.password.setFocus)
         self.password.returnPressed.connect(self._submit)
         self.setTabOrder(self.email, self.password)
-        self.setTabOrder(self.password, self.remember)
+        self.code.returnPressed.connect(self._submit)
+        self.email.textChanged.connect(lambda _text: self.set_factor_required(False))
+        self.setTabOrder(self.password, self.code)
+        self.setTabOrder(self.code, self.remember)
         self.setTabOrder(self.remember, self.btn_login)
         previous = self.btn_login
         for button in self.account_links:
@@ -142,7 +154,19 @@ class LoginView(QFrame):
             (self.email if not email else self.password).setFocus()
             return
         self.show_error("")
-        self.loginRequested.emit(email, pw, self.remember.isChecked())
+        code = self.code.text().strip() if not self.code.isHidden() else ""
+        if not self.code.isHidden() and not code:
+            self.show_error("Nhập mã xác thực hoặc mã dự phòng.")
+            self.code.setFocus()
+            return
+        self.loginRequested.emit(email, pw, self.remember.isChecked(), code)
+
+    def set_factor_required(self, required):
+        self.code.clear()
+        self.code_label.setVisible(required)
+        self.code.setVisible(required)
+        if required:
+            self.code.setFocus()
 
     @staticmethod
     def _mark_invalid(edit, bad):
@@ -169,7 +193,7 @@ class LoginView(QFrame):
             self.error.hide()
 
     def set_busy(self, busy, text="Đang đăng nhập…"):
-        for w in (self.email, self.password, self.remember, self.btn_local, *self.account_links):
+        for w in (self.email, self.password, self.code, self.remember, self.btn_local, *self.account_links):
             w.setEnabled(not busy)
         self.btn_login.setEnabled(not busy)
         self.btn_login.setText(text if busy else "Đăng nhập")
@@ -181,6 +205,7 @@ class LoginView(QFrame):
     def reset(self):
         """Xóa mật khẩu khi quay về màn đăng nhập (không giữ mật khẩu trong widget)."""
         self.password.clear()
+        self.set_factor_required(False)
         self._mark_invalid(self.email, False)
         self._mark_invalid(self.password, False)
         self.set_busy(False)
