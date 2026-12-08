@@ -1,8 +1,10 @@
 """Màn đăng nhập: email, mật khẩu, "Ghi nhớ đăng nhập", "Dùng không đăng nhập". Lỗi nói rõ chuyện gì và cách xử lý."""
+import os
 import urllib.parse
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout
 
 from ui.widgets import PlumbLine
 
@@ -73,6 +75,19 @@ class LoginView(QFrame):
         self.btn_login.setDefault(True)
         self.btn_login.clicked.connect(self._submit)
         lay.addWidget(self.btn_login)
+        self.account_links = []
+        dashboard = self._dashboard_origin()
+        if dashboard:
+            links = QHBoxLayout()
+            for label, path in (("Tạo tài khoản", "/auth/register"), ("Quên mật khẩu?", "/auth/forgot")):
+                button = QPushButton(label)
+                button.setMinimumHeight(44)
+                button.setObjectName("link")
+                button.clicked.connect(lambda checked=False, url=dashboard + path: self._open_account_page(url))
+                links.addWidget(button)
+                self.account_links.append(button)
+            lay.addLayout(links)
+
         self.btn_local = QPushButton("Dùng không đăng nhập")
         self.btn_local.setObjectName("link")
         self.btn_local.setMinimumHeight(44)
@@ -90,7 +105,27 @@ class LoginView(QFrame):
         self.setTabOrder(self.email, self.password)
         self.setTabOrder(self.password, self.remember)
         self.setTabOrder(self.remember, self.btn_login)
-        self.setTabOrder(self.btn_login, self.btn_local)
+        previous = self.btn_login
+        for button in self.account_links:
+            self.setTabOrder(previous, button)
+            previous = button
+        self.setTabOrder(previous, self.btn_local)
+
+    @staticmethod
+    def _dashboard_origin():
+        try:
+            url = urllib.parse.urlsplit(os.getenv("POSTURE_DASHBOARD_URL", "").strip())
+            if url.hostname and not url.username and not url.password:
+                allowed = url.scheme == "https" or (url.scheme == "http" and url.hostname == "localhost")
+                if allowed and (url.port is None or 0 < url.port <= 65535):
+                    return urllib.parse.urlunsplit((url.scheme, url.netloc, "", "", ""))
+        except ValueError:
+            pass
+        return ""
+
+    def _open_account_page(self, url):
+        if not QDesktopServices.openUrl(QUrl(url)):
+            self.show_error("Không mở được Dashboard. Vui lòng thử lại.")
 
     @staticmethod
     def _label(text):
@@ -134,7 +169,7 @@ class LoginView(QFrame):
             self.error.hide()
 
     def set_busy(self, busy, text="Đang đăng nhập…"):
-        for w in (self.email, self.password, self.remember, self.btn_local):
+        for w in (self.email, self.password, self.remember, self.btn_local, *self.account_links):
             w.setEnabled(not busy)
         self.btn_login.setEnabled(not busy)
         self.btn_login.setText(text if busy else "Đăng nhập")

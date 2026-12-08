@@ -26,6 +26,8 @@ Mở bằng nhấp đúp `MoUngDung.vbs`, hoặc `posture_model/dist/PostureMoni
 khi đã build. Lần đầu chọn camera và máy chủ trên giao diện; những lần sau app nhớ lựa chọn.
 Xem [cách dùng/build](api_handover/desktop-app.md) và [kế hoạch tiếp theo](api_handover/desktop-next-steps.md).
 
+Đặt biến môi trường `POSTURE_DASHBOARD_URL` bằng địa chỉ HTTPS của Dashboard để màn đăng nhập có nút **Tạo tài khoản** và **Quên mật khẩu**. Hai nút mở Dashboard trên trình duyệt mặc định. Xác minh email hoặc đặt lại mật khẩu xong, quay lại Desktop App để đăng nhập.
+
 ## Camera trực tiếp
 
 Ứng dụng hỗ trợ bật truyền hình bằng `--stream-camera side|front|both`; xem [hợp đồng video v1, cách chạy và phần chưa kiểm](api_handover/live-camera.md). Mặc định tắt, chỉ chủ tài khoản xem được, không ghi hình.
