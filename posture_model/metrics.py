@@ -60,8 +60,10 @@ def class_seconds(cls, presence):
 
 
 class _Window:
-    def __init__(self, start):
-        self.start = start
+    def __init__(self, start, end, config_version, split):
+        self.start, self.end = start, end
+        self.config_version = config_version
+        self.split = split
         self.covered = self.presence = 0.0
         self.samples = 0
         self.t = {"neck_known": 0.0, "neck_good": 0.0, "sh_known": 0.0, "sh_bad": 0.0, "d_known": 0.0, "d_bad": 0.0}
@@ -80,16 +82,27 @@ class MetricsAggregator:
         self.timing_v1 = os.environ.get("KLTN_POSTURE_TIMING_V1") == "1" if timing_v1 is None else timing_v1
         self.cur = None
         self.last_now = None
+        self.config_version = None
+        self.segment_start = None
+
+    def split_at(self, boundary, config_version, window_sec):
+        """Close the current window at the whole-second configuration boundary."""
+        self.flush(until=boundary)
+        self.segment_start = boundary
+        self.config_version = config_version
+        self.window = window_sec
+        self.last_now = None
 
     def add(self, now, present, neck_status=None, p_bad=None, ang=None, tilt_rel=None, tilt_status=None,
             dist_cm=None, dist_status=None, posture_class=None):
         wall = self.wall_t0 + now
         wstart = math.floor(wall / self.window) * self.window
-        if self.cur is None:
-            self.cur = _Window(wstart)
-        elif wstart != self.cur.start:
+        if self.cur is not None and wall >= self.cur.end:
             self.flush()
-            self.cur = _Window(wstart)
+        if self.cur is None:
+            split = self.segment_start is not None and wstart <= self.segment_start < wstart + self.window
+            self.cur = _Window(self.segment_start if split else wstart, wstart + self.window,
+                               self.config_version, split)
         dt = 0.0 if self.last_now is None else min(max(now - self.last_now, 0.0), 1.0)
         self.last_now = now
         w = self.cur
@@ -127,13 +140,18 @@ class MetricsAggregator:
             a = ev["alertType"]
             self.cur.alerts[a] = self.cur.alerts.get(a, 0) + 1
 
-    def flush(self):
+    def flush(self, until=None):
         w = self.cur
         if w is None or w.samples == 0:
             return None
         self.cur = None
-        if w.covered < MIN_WINDOW_SEC and not w.alerts:   # vài mẫu lẻ -> số liệu nhiễu, không gửi
+        end = w.end if until is None else min(w.end, until)
+        if end <= w.start:
             return None
+        # Keep measured fragments on both sides of a configuration change.
+        if w.covered < MIN_WINDOW_SEC and not w.alerts:
+            if w.covered <= 0 or not (w.split or end < w.end):
+                return None
         ratio = lambda num, den: round(num / den, 3) if den > 0 else None
         good = ratio(w.t["neck_good"], w.t["neck_known"])
         sh_bad = ratio(w.t["sh_bad"], w.t["sh_known"])
@@ -141,7 +159,7 @@ class MetricsAggregator:
         m = {
             "metricId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.session_id}/{w.start}")),
             "userId": self.user_id, "deviceId": self.device_id, "sessionId": self.session_id,
-            "windowStart": _iso(w.start), "windowSec": self.window,
+            "windowStart": _iso(w.start), "windowSec": end - w.start,
             "coveredSec": round(w.covered, 1), "samples": w.samples, "presenceSec": round(w.presence, 1),
             "goodRatio": good, "pBadMean": _mean(w.v["pbad"]),
             "neckMean": _mean(w.v["neck"]), "neckMax": max(w.v["neck"], default=None),
@@ -155,6 +173,8 @@ class MetricsAggregator:
             "postureScore": self.score(w, good, sh_bad, close),
             "modelVersion": self.model_version, "appVersion": self.app_version,
         }
+        if w.config_version is not None:
+            m["appliedConfigVersion"] = w.config_version
         if w.cls:                                     # chỉ gửi khi model có lớp (model cũ: bỏ trường, vẫn hợp lệ)
             secs = class_seconds(w.cls, w.presence)
             if secs:

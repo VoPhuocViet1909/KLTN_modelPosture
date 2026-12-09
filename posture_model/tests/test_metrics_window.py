@@ -191,3 +191,33 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_config_cut_preserves_versions_and_ids_in_outbox(tmp_path):
+    from outbox import Outbox
+    from sender import Sender
+
+    path = str(tmp_path / "outbox.sqlite3")
+    outbox = Outbox(path)
+    sender = Sender(outbox, device_id="d1")
+    agg = MetricsAggregator(sender.enqueue_metric, T0, "s1", "d1", "u1", timing_v1=True)
+    feed(agg, 0, 8)
+    agg.split_at(int(T0) + 8, 0, 60)
+    feed(agg, 8, 16)
+    agg.split_at(int(T0) + 16, 3, 60)
+    feed(agg, 16, 19, cls="FORWARD_HEAD")
+    agg.split_at(int(T0) + 19, 4, 60)
+    feed(agg, 19, 22)
+    agg.flush()
+    sender._drain()
+    outbox.close()
+
+    reopened = Outbox(path)
+    metrics = [payload for _, _, payload in reopened.due()]
+    reopened.close()
+    assert [m.get("appliedConfigVersion") for m in metrics] == [None, 0, 3, 4]
+    assert "appliedConfigVersion" not in metrics[0]
+    assert [m["windowSec"] for m in metrics] == [8, 8, 3, 41]
+    assert [datetime.fromisoformat(m["windowStart"]).timestamp() - T0 for m in metrics] == [0, 8, 16, 19]
+    assert [m["goodRatio"] for m in metrics] == [1, 1, 0, 1]
+    assert len({m["metricId"] for m in metrics}) == 4
