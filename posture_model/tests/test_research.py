@@ -121,12 +121,12 @@ def test_setup_dialog_saves_and_validates():
     assert dlg.server_value is None and "P" in dlg.error.text() and store.get()["enabled"] is False
     dlg.research_code.setText("p12")
     dlg.save()
-    assert dlg.server_value is not None and store.get() == dict(enabled=True, code="P12", invite_prob=0.5)
+    assert dlg.server_value is not None and dlg.research_changed and store.get() == dict(enabled=True, code="P12", invite_prob=0.5)
     # chưa đăng nhập: mục bị khóa, lưu vẫn chạy bình thường
     dlg2 = setup.SettingsDialog("http://localhost:8080", research_store=None)
     assert not dlg2.research_enabled.isEnabled()
     dlg2.save()
-    assert dlg2.server_value is not None
+    assert dlg2.server_value is not None and not dlg2.research_changed
 
 
 # ================================================================ B3

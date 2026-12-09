@@ -48,6 +48,7 @@ class SettingsDialog(QDialog):
         self.iot_task = None
         self.invalidated = False
         self.server_value = None
+        self.research_changed = False
         self.setWindowTitle("Cài đặt")
         self.resize(540, 480)
         outer = QVBoxLayout(self)
@@ -199,7 +200,12 @@ class SettingsDialog(QDialog):
         lay.addWidget(details)
         details.setVisible(cur["enabled"])
         self.research_enabled.toggled.connect(details.setVisible)
-        if self.research_store is None:
+        if self.research_store is not None:
+            restart = QLabel("Khi lưu thay đổi nghiên cứu, ứng dụng sẽ hiệu chỉnh lại để bắt đầu phiên mới.")
+            restart.setObjectName("note")
+            restart.setWordWrap(True)
+            lay.addWidget(restart)
+        else:
             self.research_enabled.setEnabled(False)
             self.research_code.setEnabled(False)
             hint = QLabel("Đăng nhập trước để bật. Lựa chọn được lưu riêng cho từng tài khoản và máy chủ.")
@@ -325,8 +331,12 @@ class SettingsDialog(QDialog):
             return
         if research_vals is not None:
             try:
-                self.research_store.save(*research_vals)
+                current = self.research_store.get()
+                self.research_changed = research_vals != (current["enabled"], current["code"])
+                if self.research_changed:
+                    self.research_store.save(*research_vals)
             except (ValueError, sqlite3.Error) as e:
+                self.tabs.setCurrentIndex(3)
                 self.error.setText(f"Không lưu được chế độ nghiên cứu: {e}")
                 return
         if iot_changed and self.iot is not None:

@@ -253,6 +253,8 @@ class AppController(QObject):
             if dialog.exec() == SettingsDialog.Accepted and auth is self.auth:
                 self.cfg.values["api_base_url"] = dialog.server_value
                 self.window.login.set_server(self.base_url)
+                if self.mode == "session" and dialog.research_changed:
+                    self._stop_engine(lambda: self._start_session(auth, self.remember))
         finally:
             share.hide()
             share.setParent(self.window)
