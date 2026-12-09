@@ -96,6 +96,7 @@ class ConfigSync:
             if accepted:
                 self.applied = metadata if metadata['version'] is not None else None
         self.observations.set_config(metadata if metadata['version'] is not None else None)
+        return metadata
 
     def take_policy(self):
         try:

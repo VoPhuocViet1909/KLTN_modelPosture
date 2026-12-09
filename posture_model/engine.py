@@ -15,6 +15,7 @@ Mọi callback của EngineListener được gọi TRONG luồng của engine; g
 """
 import collections
 import json
+import math
 import os
 import queue
 import sys
@@ -195,6 +196,7 @@ class PostureEngine:
         # điền ở _setup()
         self.elog = self.snap = self.sender = self.outbox = self.agg = self.rem = self.pres = None
         self.last_metric = None
+        self._applied_config = (None, None)
         self.now = 0.0
         self.sync_info = {}
         self.streams = {}
@@ -449,6 +451,47 @@ class PostureEngine:
         sch = getattr(self, "survey", None)
         return bool(sch and sch.answer(value))
 
+    def _reload_config(self, now, boundary):
+        cfg, agg = self.cfg, self.agg
+        changed = cfg.reload()
+        if self.config_sync and hasattr(self.config_sync, "take_policy") and hasattr(self.notifier, "policy"):
+            policy = self.config_sync.take_policy()
+            if policy is not None:
+                try:
+                    self.notifier.policy.apply(policy)
+                except ValueError:
+                    print("Chính sách nhắc không hợp lệ; giữ bản đang dùng")
+        remote = self.config_sync.take() if self.config_sync else None
+        remote_ok = False
+        if remote is not None:
+            try:
+                changed |= cfg.apply_remote(remote)
+                remote_ok = True
+            except ValueError:
+                print("Cấu hình máy chủ không hợp lệ; giữ cấu hình đang dùng")
+
+        if changed:
+            apply_config(cfg, self.trackers, self.rem, self.pres)
+            if "camera_focal_px" in changed and self.ed is not None and cfg["camera_focal_px"]:
+                self.ed.focal = cfg["camera_focal_px"]
+        applied = self._applied_config
+        if remote is not None and hasattr(self.config_sync, "complete"):
+            metadata = self.config_sync.complete(remote_ok)
+            if remote_ok and metadata is not None:
+                applied = (metadata["version"], metadata["revision"])
+        if applied != self._applied_config or "metrics_window_sec" in changed:
+            agg.split_at(boundary, applied[0], int(cfg["metrics_window_sec"]))
+            self._applied_config = applied
+        if changed:
+            self.elog.user_id = agg.user_id = self.user_id()
+            if changed & {"api_base_url", "api_token", "batch_interval_sec", "batch_max"}:
+                self.sender.configure(cfg["api_base_url"], cfg["api_token"], cfg["batch_interval_sec"], cfg["batch_max"])
+            self.elog.emit(dict(eventType="CONFIG_APPLIED", t=now, changedKeys=sorted(changed)), config=cfg.snapshot())
+            print("Đã áp dụng cấu hình mới:", sorted(changed))
+            self.listener.on_config(set(changed))
+            if self.iot is not None:
+                self.iot.on_config(set(changed), cfg)
+
     def _on_metric(self, m):
         self.last_metric = m
         self.metrics_f.write(json.dumps(m, ensure_ascii=False) + "\n")
@@ -609,7 +652,7 @@ class PostureEngine:
         r_med = np.nan
         last_s = last_f = last_cfg = -1e9
         Ls_draw = Lf_draw = None
-        frame_i, t_start, now = 0, time.time(), 0.0
+        frame_i, t_start, now = 0, time.monotonic(), 0.0
         side_missing = front_missing = None
         guard_s, guard_f = FrozenFrameGuard(), FrozenFrameGuard()   # khung trùng y hệt ≥ 2 giây = mất tín hiệu
         last_state_t = last_sync_t = -1e9
@@ -651,7 +694,7 @@ class PostureEngine:
                     front_missing = None
             frame_i += 1
             self._submit_stream_frames(fs, ff)
-            now = self.now = (frame_i / vid_fps) if use_video else (time.time() - t_start)
+            now = self.now = (frame_i / vid_fps) if use_video else (time.monotonic() - t_start)
             if o.max_sec and now > o.max_sec:
                 return "max_sec"
             ts = int(now * 1000)
@@ -668,44 +711,11 @@ class PostureEngine:
             if self.want_frames:      # ảnh sạch (chưa vẽ) để giao diện tự vẽ khung xương
                 raw = dict(side=fs.copy(), front=None if ff is None else ff.copy(), Ls=Ls_draw, Lf=Lf_draw)
 
-            # ------------------------------------------------ nạp lại cấu hình mỗi 2 giây
-            if now - last_cfg >= 2:
-                last_cfg = now
-                changed = cfg.reload()
-                if self.config_sync and hasattr(self.config_sync, 'take_policy') and hasattr(self.notifier, 'policy'):
-                    policy = self.config_sync.take_policy()
-                    if policy is not None:
-                        try:
-                            self.notifier.policy.apply(policy)
-                        except ValueError:
-                            print('Chính sách nhắc không hợp lệ; giữ bản đang dùng')
-                remote = self.config_sync.take() if self.config_sync else None
-                remote_ok = False
-                if remote is not None:
-                    try:
-                        changed |= cfg.apply_remote(remote)
-                        remote_ok = True
-                    except ValueError:
-                        print("Cấu hình máy chủ không hợp lệ; giữ cấu hình đang dùng")
-                if changed:
-                    apply_config(cfg, trackers, rem, pres)
-                    if "camera_focal_px" in changed and ed is not None and cfg["camera_focal_px"]:
-                        ed.focal = cfg["camera_focal_px"]
-                    self.elog.user_id = agg.user_id = self.user_id()
-                    if changed & {"api_base_url", "api_token", "batch_interval_sec", "batch_max"}:
-                        self.sender.configure(cfg["api_base_url"], cfg["api_token"], cfg["batch_interval_sec"],
-                                              cfg["batch_max"])
-                    if "metrics_window_sec" in changed:
-                        agg.flush()
-                        agg.window = int(cfg["metrics_window_sec"])
-                    self.elog.emit(dict(eventType="CONFIG_APPLIED", t=now, changedKeys=sorted(changed)),
-                                   config=cfg.snapshot())
-                    print("Đã áp dụng cấu hình mới:", sorted(changed))
-                    self.listener.on_config(set(changed))
-                    if self.iot is not None:
-                        self.iot.on_config(set(changed), cfg)
-                if remote is not None and hasattr(self.config_sync, 'complete'):
-                    self.config_sync.complete(remote_ok)
+            # Apply on the first frame crossing a whole-second boundary so adjacent metrics share the cut.
+            config_second = math.floor(agg.wall_t0 + now)
+            if config_second - last_cfg >= 2:
+                last_cfg = config_second
+                self._reload_config(now, config_second)
 
             calibrating = base is None
             if calibrating:  # ======================================== hiệu chỉnh
