@@ -36,22 +36,56 @@ def main():
     window.set_state(dict(state='GOOD', sittingSec=125, distanceCm=62))
     app.processEvents()
     assert window.sit.text() == '02:05' and window.dist.text() == '62 cm'
+    illustration = window.illustration
+    assert illustration.isVisible() and illustration.reference.isVisible()
+    assert not illustration.example.isVisible() and not illustration.choice.isVisible()
     if output:
         window.grab().save(str(output / 'desktop-status.png'))
     window.set_state(dict(state="BAD", neck="BAD", postureClass="FORWARD_HEAD", frontSkipped=True))
     assert "Đầu đang đưa ra trước" in window.hint.text()
     assert "Thu nhẹ cằm, đưa đầu về trên vai" in window.hint.text()
     assert window.front_note.isVisible()
-    window.set_state(dict(state="BAD", neck="BAD", postureClass="SLOUCH", tilt="CANH BAO", distance="BAD"))
+    assert illustration.example.pose == "FORWARD_HEAD" and illustration.reference.pose == "GOOD"
+    assert "Đầu đang đưa ra trước" in illustration.example.accessibleName()
+    assert not illustration.choice.isVisible()
+    if output:
+        app.processEvents()
+        window.grab().save(str(output / "desktop-3d-forward-head.png"))
+
+    for code in ("SLOUCH", "LEAN_FORWARD", "LEAN_BACKWARD", "NECK_EXTENSION"):
+        window.set_state(dict(state="BAD", neck="BAD", postureClass=code, frontSkipped=True))
+        assert illustration.example.pose == code and not illustration.example.front
+        if output:
+            app.processEvents()
+            window.grab().save(str(output / f"desktop-3d-{code.lower()}.png"))
+
+    multiple = dict(state="BAD", neck="BAD", postureClass="SLOUCH", tilt="CANH BAO", distance="BAD")
+    window.set_state(multiple)
     assert all(issue in window.hint.text() for issue in ("gù lưng", "Vai đang lệch", "quá gần"))
     assert not window.front_note.isVisible()
+    assert illustration.choice.isVisible() and illustration.choice.count() == 3
+    illustration.choice.setCurrentIndex(illustration.choice.findData("SHOULDER"))
+    assert illustration.example.pose == "SHOULDER" and illustration.example.front
+    window.set_state(dict(multiple, sittingSec=30))
+    assert illustration.choice.currentData() == "SHOULDER"
+    if output:
+        app.processEvents()
+        window.grab().save(str(output / "desktop-3d-shoulder.png"))
+    illustration.choice.setCurrentIndex(illustration.choice.findData("TOO_CLOSE"))
+    assert illustration.example.pose == "TOO_CLOSE" and illustration.reference.show_distance
+    if output:
+        app.processEvents()
+        window.grab().save(str(output / "desktop-3d-distance.png"))
+    window.set_state(dict(multiple, frontSkipped=True))
+    assert illustration.example.pose == "SLOUCH" and not illustration.choice.isVisible()
     window.set_state(dict(state="BAD", neck="BAD", frontSkipped=True))
-    assert "Chưa xác định được kiểu sai" in window.hint.text()
+    assert "Chưa xác định được kiểu sai" in window.hint.text() and not illustration.isVisible()
     window.set_state(dict(state="BAD", neck="GOOD", tilt="BAD"))
     assert "Vai đang lệch" in window.hint.text() and "Chưa xác định" not in window.hint.text()
     window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
     window.set_state(dict(state="GOOD", frontSkipped=True))
     assert not window.hint.text() and not window.banner.isVisible() and window.front_note.isVisible()
+    assert illustration.isVisible() and not illustration.example.isVisible()
     dialog = CameraSetupDialog('1', '-1')
     dialog.show()
     app.processEvents()
@@ -76,7 +110,7 @@ def main():
         window.set_state(dict(state=state))
         app.processEvents()
         assert window.badge.text.text() == label
-        assert window.hint.text()
+        assert window.hint.text() and not illustration.isVisible()
         if output:
             from PySide6.QtTest import QTest
             QTest.qWait(700)
@@ -87,7 +121,7 @@ def main():
     settings.deleteLater()
     window.deleteLater()
     app.shutdown()          # giống app.py: flush DeferredDelete bằng sendPostedEvents làm PySide6 6.12 sập tiến trình (exit 127)
-    print('PASS: resizable window, scroll access, state values, human camera choice and duplicate validation')
+    print('PASS: resizable window, matching posture illustrations, issue selection, camera and settings UI')
 
 
 if __name__ == '__main__':

@@ -164,6 +164,13 @@ của đúng phiên. Baseline thô lấy từ hai nguồn có thật:
 - Mỗi `alertType` trong `ui/labels.json` có `messages` cho mức 1/2/3; `format_message` (dùng chung cho toast, banner, popup và `ui/bridge.py`) chọn theo `ev["level"]`. Nội dung theo `TaiLieu/KeHoach_LLM_TuVanSucKhoe.md` mục 1.
 - `SIT_TOO_LONG` (`alerts.py`, `Reminders`): nhắc lần đầu ở `sit_limit_min` (mặc định **30** phút), sau đó mỗi `sit_repeat_min`. Mức theo số phút đã ngồi (hằng số `SIT_LEVEL_MIN = (60, 90)`): dưới 60 phút = LOW/1 (toast), 60–89 phút = MEDIUM/2 (toast + bíp), từ 90 phút = HIGH/3 (thêm popup). Không có khóa cấu hình mới, schema không đổi.
 
+## Minh họa tư thế 3D
+
+Khi Desktop nhận ra một lỗi, màn hình theo dõi đặt **Minh họa lỗi** cạnh **Cách chỉnh** để chỉ rõ vùng đầu,
+cổ, lưng, vai hoặc khoảng cách tới màn hình. Nếu có nhiều lỗi, chọn mục trong danh sách để đổi hình.
+Các hình dùng tư thế mẫu theo từng loại cảnh báo. Khi chưa xác định loại sai, app hiện hướng dẫn bằng chữ.
+Minh họa vai và khoảng cách dựa trên các cảnh báo từ camera trước.
+
 ## Thiết bị IoT (ESP32-S3, 01/11/2026)
 
 Desktop App gửi cảnh báo xuống thiết bị ESP32-S3 (loa, màn hình, đèn) qua HTTP trong mạng LAN. Luật "ngồi sai bao lâu thì báo"

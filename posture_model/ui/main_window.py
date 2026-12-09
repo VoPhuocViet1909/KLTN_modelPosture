@@ -1,4 +1,4 @@
-"""Cửa sổ co giãn. Hai trang: Đăng nhập (LoginView) và Trạng thái (thước dọi, nhãn trạng thái, thời gian ngồi,
+"""Cửa sổ co giãn. Hai trang: Đăng nhập (LoginView) và Trạng thái (minh họa tư thế, nhãn trạng thái, thời gian ngồi,
 khoảng cách mắt–màn hình, kết nối). Không hiện camera mặc định; nút 'Xem camera' mở cửa sổ riêng."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget,
@@ -7,8 +7,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
 from ui import icons
 from ui.calibration_view import CalibrationView
 from ui.login_view import LoginView
+from ui.posture_illustration import PostureIllustration
 from ui.tokens import color
-from ui.widgets import Banner, ConnectionDot, PlumbLine, StateBadge, tabular
+from ui.widgets import Banner, ConnectionDot, StateBadge, tabular
 
 
 BAD_STATES = {"BAD", "CANH BAO"}
@@ -24,15 +25,17 @@ POSTURE_GUIDANCE = {
 def posture_issues(state):
     issues = []
     bad_neck = state.get("neck") in BAD_STATES
-    if bad_neck or state.get("postureClass") in POSTURE_GUIDANCE:
-        issues.append(POSTURE_GUIDANCE.get(
-            state.get("postureClass"), ("Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")))
+    posture_class = state.get("postureClass")
+    if posture_class in POSTURE_GUIDANCE:
+        issues.append((posture_class, *POSTURE_GUIDANCE[posture_class]))
+    elif bad_neck:
+        issues.append((None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung."))
     if not state.get("frontSkipped"):
         if state.get("tilt") in BAD_STATES:
-            issues.append(("Vai đang lệch hoặc nhô lên", "Thả lỏng vai và giữ hai vai ngang nhau."))
+            issues.append(("SHOULDER", "Vai đang lệch hoặc nhô lên", "Thả lỏng vai và giữ hai vai ngang nhau."))
         if state.get("distance") in BAD_STATES:
-            issues.append(("Đang ngồi quá gần màn hình", "Lùi ghế ra xa màn hình."))
-    return issues or [("Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")]
+            issues.append(("TOO_CLOSE", "Đang ngồi quá gần màn hình", "Lùi ghế ra xa màn hình."))
+    return issues or [(None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")]
 
 
 def fmt_duration(sec):
@@ -115,8 +118,6 @@ class MainWindow(QMainWindow):
         pl = QVBoxLayout(run_page)
         pl.setContentsMargins(0, 0, 0, 0)
         pl.setSpacing(8)
-        self.plumb = PlumbLine(128)
-        pl.addWidget(self.plumb, 0, Qt.AlignHCenter)
         self.badge = StateBadge()
         pl.addWidget(self.badge)
         self.hint = QLabel("")
@@ -125,6 +126,8 @@ class MainWindow(QMainWindow):
         self.hint.setAlignment(Qt.AlignCenter)
         self.hint.setWordWrap(True)
         pl.addWidget(self.hint)
+        self.illustration = PostureIllustration()
+        pl.addWidget(self.illustration)
         self.btn_retry = QPushButton("Thử lại camera")
         self.btn_retry.setMinimumHeight(44)
         self.btn_retry.clicked.connect(self.retryCameraRequested)
@@ -318,7 +321,8 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- cập nhật từ engine
     def set_state(self, s):
         st = s.get("state", "OFFLINE")
-        self.plumb.set_state(st if st in ("GOOD", "BAD", "AWAY", "OFFLINE") else None)
+        issues = posture_issues(s) if st == "BAD" else ()
+        self.illustration.set_issues(st, issues)
         self.badge.set_state(st)
         calibrating = st == "CALIBRATING"
         self.btn_retry.setVisible(st == "CAMERA_LOST" or bool(s.get("cameraRetry")))
@@ -346,7 +350,7 @@ class MainWindow(QMainWindow):
         elif st == 'CAMERA_LOST':
             self.hint.setText('Kiểm tra camera rồi chọn Thử lại camera hoặc Thiết lập lại camera.')
         elif st == "BAD":
-            self.hint.setText("\n\n".join(f"{title}\n{tip}" for title, tip in posture_issues(s)))
+            self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, title, tip in issues))
         else:
             self.hint.clear()
         self.btn_recal.setVisible(st in ("GOOD", "BAD", "AWAY", "UNKNOWN"))
