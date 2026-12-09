@@ -93,12 +93,15 @@ def _fmt(deg):
 
 def estimate_distance_cm(ed, cal, width_px):
     """Khoảng cách mắt-màn hình ước lượng (cm) từ trung vị kích thước trên ảnh; None nếu chưa đo được. Không đổi trạng thái ed."""
-    pairs = [(p, k) for p, k in zip(cal["dpx"], cal["dkind"]) if k is not None and np.isfinite(p)]
+    pairs = [(p, k) for p, k in zip(cal["dpx"], cal["dkind"]) if k in ("iris", "ipd") and np.isfinite(p) and p > 1]
     if ed is None or len(pairs) < 5:
         return None
     kinds = [k for _, k in pairs]
     kind = max(set(kinds), key=kinds.count)
-    cm = ed.to_cm(float(np.median([p for p, k in pairs if k == kind])), kind, width_px)
+    sizes = [p for p, k in pairs if k == kind]
+    if len(sizes) < 5:
+        return None
+    cm = ed.to_cm(float(np.median(sizes)), kind, width_px)
     return float(cm) if np.isfinite(cm) else None
 
 

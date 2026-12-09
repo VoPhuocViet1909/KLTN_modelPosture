@@ -32,6 +32,7 @@ import calibration
 from alerts import AlertTracker, EventLog, PresenceTracker, Reminders
 from app_config import AppConfig
 from distance import EyeDistance
+from distance_ruler import DistanceRuler, capture_backend, capture_identity, verified_camera
 from live_stream import LivePublisher
 from frame_guard import FrozenFrameGuard
 from metrics import MetricsAggregator
@@ -60,6 +61,8 @@ class EngineListener:
 
     def on_frame(self, frame):
         """Chỉ khi engine.want_frames. frame = dict(side, front, Ls, Lf, side_idx, vis_side, vis_front); ảnh BGR đã copy."""
+
+    def on_ruler(self, status): pass
 
     def on_state(self, state):
         """dict(state, calibrating, calibLeft, sittingSec, distanceCm, neck, tilt, distance, away). ~4 lần/giây + khi đổi."""
@@ -105,6 +108,8 @@ class EngineOptions:
     stream_camera: str = None
     stream_rtsp_base: str = "rtsp://127.0.0.1:8554"
     ffmpeg: str = "ffmpeg"
+    distance_profiles: object = None
+    distance_choice: str = None
     workspace_id: str = None
     workspace_name: str = 'Chưa gán vị trí'
     workspace_db: str = None
@@ -203,6 +208,8 @@ class PostureEngine:
         self.stream_error = None
         self._organization_stream = False
         self._stream_requests = queue.SimpleQueue()
+        self._ruler_requests = queue.SimpleQueue()
+        self.ruler = None
 
     # ---------------------------------------------------------------- điều khiển
     def user_id(self):
@@ -236,6 +243,9 @@ class PostureEngine:
     @property
     def running(self):
         return self._thread is not None and self._thread.is_alive()
+
+    def request_distance_ruler(self, action, value=None):
+        self._ruler_requests.put((action, value))
 
     def request_recalibrate(self):
         """Hiệu chỉnh lại từ đầu (cũng bật lại camera laptop nếu trước đó đã bỏ qua)."""
@@ -372,7 +382,10 @@ class PostureEngine:
         if not self.cap_s.isOpened():
             raise EngineError("Không mở được camera hông. Kiểm tra dây cắm, quyền camera và đóng ứng dụng đang dùng camera.")
         self.cap_f = None
+        camera_before = None
         if o.front_video or (not self.use_video and not is_off(o.front)):
+            if o.distance_profiles is not None and not o.front_video:
+                camera_before = capture_identity(o.front)
             self.cap_f = cv2.VideoCapture(o.front_video) if o.front_video else self._open_role(o.front, "front")
             if not self.cap_f.isOpened():
                 raise EngineError("Không mở được camera trước. Kiểm tra kết nối, quyền camera hoặc tắt camera trước trong thiết lập.")
@@ -383,6 +396,13 @@ class PostureEngine:
             self.ed = EyeDistance(os.path.join(HERE, "face_landmarker.task"), cfg["camera_hfov_deg"],
                                   use_face=not o.no_face)
             self.ed.focal = cfg["camera_focal_px"]
+            if o.distance_profiles is not None:
+                backend = capture_backend(self.cap_f)
+                identity = verified_camera(camera_before, capture_identity(o.front) if camera_before else None, backend)
+                self.ruler = DistanceRuler(self.ed, o.distance_profiles, identity, backend,
+                                           default=o.distance_choice == "default")
+                if o.distance_choice == "ruler":
+                    self.ruler.command("open")
         self.vid_fps = self.cap_s.get(cv2.CAP_PROP_FPS) or 30
 
         # cảnh báo + sự kiện
@@ -472,8 +492,9 @@ class PostureEngine:
 
         if changed:
             apply_config(cfg, self.trackers, self.rem, self.pres)
-            if "camera_focal_px" in changed and self.ed is not None and cfg["camera_focal_px"]:
+            if "camera_focal_px" in changed and self.ed is not None:
                 self.ed.focal = cfg["camera_focal_px"]
+                self.ed.focal_kind = None
         applied = self._applied_config
         if remote is not None and hasattr(self.config_sync, "complete"):
             metadata = self.config_sync.complete(remote_ok)
@@ -654,6 +675,8 @@ class PostureEngine:
         Ls_draw = Lf_draw = None
         frame_i, t_start, now = 0, time.monotonic(), 0.0
         side_missing = front_missing = None
+        last_distance_kind = None
+        was_ruler_active = False
         guard_s, guard_f = FrozenFrameGuard(), FrozenFrameGuard()   # khung trùng y hệt ≥ 2 giây = mất tín hiệu
         last_state_t = last_sync_t = -1e9
         last_state = last_stage = None
@@ -708,6 +731,7 @@ class PostureEngine:
             if sample_f:
                 last_f, Lf_draw = now, Lf
             raw = None
+            vis_s = vis_f = None
             if self.want_frames:      # ảnh sạch (chưa vẽ) để giao diện tự vẽ khung xương
                 raw = dict(side=fs.copy(), front=None if ff is None else ff.copy(), Ls=Ls_draw, Lf=Lf_draw)
 
@@ -717,8 +741,33 @@ class PostureEngine:
                 last_cfg = config_second
                 self._reload_config(now, config_second)
 
+            ruler_active = False
+            if self.ruler is not None:
+                changed = False
+                if sample_f:
+                    changed = self.ruler.on_geometry(ff, cap_f.get(cv2.CAP_PROP_FOURCC), cap_f.get(cv2.CAP_PROP_ZOOM))
+                while not self._ruler_requests.empty():
+                    action, value = self._ruler_requests.get_nowait()
+                    changed = self.ruler.command(action, value) or changed
+                if sample_f:
+                    self.ruler.sample(now, dpx, dkind, ff.shape[1])
+                status = self.ruler.status(now)
+                if status is not None and status["phase"] is not None:
+                    self.listener.on_ruler(status)
+                ruler_active = self.ruler.phase in ("ready", "collecting", "failed", "result")
+                if changed:
+                    d_hist.clear()
+                    d_med, last_distance_kind = np.nan, None
+                    snap["distanceCm"] = None
+                    emit(tr_dist.reset(now, "RECALIBRATE"))
+                    if base is None:
+                        cal, cal_fail, progress, last_prog = self._start_calib(), None, None, -1e9
             calibrating = base is None
-            if calibrating:  # ======================================== hiệu chỉnh
+            if calibrating and was_ruler_active and not ruler_active:
+                cal, cal_fail, progress, last_prog = calibration.new_samples(), None, None, -1e9
+            was_ruler_active = ruler_active
+            left = cfg["calib_sec"] if calibrating else 0.0
+            if calibrating and not ruler_active:  # =================== hiệu chỉnh tư thế
                 front_on = cap_f is not None and not self._front_off
                 if cal_fail is not None:                 # vừa không đạt: hiện lý do vài giây rồi làm lại
                     left = 0.0
@@ -779,7 +828,8 @@ class PostureEngine:
                             raise_base = None                       # tai ở dưới vai = bắt sai điểm khớp
                         dist_base = np.nan
                         if ed is not None:
-                            med_px = ed.calibrate(cal["dpx"], cal["dkind"], cfg["calib_distance_cm"])
+                            known_cm = cfg["calib_distance_cm"] if self.ruler is None else None
+                            med_px = ed.calibrate(cal["dpx"], cal["dkind"], known_cm)
                             if med_px is not None:
                                 dist_base = ed.to_cm(med_px, ed.kind, ff.shape[1] if ff is not None else 640)
                         self.elog.emit(dict(eventType="CALIBRATED", t=now, side="left" if side == 0 else "right",
@@ -788,7 +838,7 @@ class PostureEngine:
                                             shoulderTiltBase=None if tilt_base is None else round(tilt_base, 2),
                                             distanceCm=None if not np.isfinite(dist_base) else round(dist_base, 1),
                                             distanceMethod=None if ed is None else ed.kind,
-                                            focalPx=None if ed is None or not ed.focal else round(ed.focal, 1)))
+                                            focalPx=round(ed.focal, 1) if self.ruler is None and ed and ed.focal else None))
                         print(f"Hiệu chỉnh xong: phía {'trái' if side == 0 else 'phải'}, baseline",
                               {k: round(v, 1) for k, v in base.items()},
                               "| lệch vai:", None if tilt_base is None else round(tilt_base, 1),
@@ -798,12 +848,11 @@ class PostureEngine:
                         if rem.sit_start is None:
                             rem.start(now)
                 lc = max(left, 0)
-                vis_s = vis_f = None
                 if render:
                     vis_s = draw_side(fs, Ls_draw, side, "...", 0, None, None, calib_left=lc)
                     vis_f = draw_front(ff, Lf_draw, "...", None, calib_left=lc) if ff is not None else None
 
-            else:  # ================================================= theo dõi
+            elif not calibrating:  # ================================= theo dõi
                 # ---- có mặt / vắng mặt
                 if sample_s or sample_f:
                     present = (Ls is not None) or (Lf is not None) or (dkind is not None)
@@ -907,6 +956,9 @@ class PostureEngine:
                         cm = ed.to_cm(dpx, dkind, ff.shape[1])
                         cm_ok = dist_ok(float(cm))        # ngoài 20–150 cm = đo sai, bỏ mẫu
                         if cm_ok:
+                            if dkind != last_distance_kind:
+                                d_hist.clear()
+                                last_distance_kind = dkind
                             d_hist.append(cm)
                         if d_hist:
                             d_med = float(np.median(d_hist))
@@ -938,7 +990,6 @@ class PostureEngine:
                                     + ",".join(f"{ang[k]:.2f}" if ang else "" for k in FEATURES)
                                     + f",{rula_lab},{tr_tilt.status if tilt_base is not None else ''},{t_med:.2f},{r_med:.4f}"
                                     + f",{d_med:.1f},{tr_dist.status if ed is not None else ''}\n")
-                vis_s = vis_f = None
                 if render:
                     vis_s = draw_side(fs, Ls_draw, side, "..." if pres.away else tr_neck.status, p_med, ang, rula_lab)
                     if ff is not None:

@@ -22,6 +22,7 @@ import iot_config
 import login_service
 from api_session import AuthError
 from alerts import machine_device_id
+from distance_ruler import RulerProfiles
 from engine import APP_DIR, EngineOptions, PostureEngine, load_config
 from health_tips import HealthTips
 from iot_notifier import IotNotifier
@@ -110,6 +111,8 @@ class AppController(QObject):
         self._tasks = {}
         self._dialog = None
         self._settings_dialog = None
+        self._distance_dialog = None
+        self._ruler_retry_cm = None
         self._engine_error = None
         self._last_state_received = None
         self._state_stale = False
@@ -133,6 +136,7 @@ class AppController(QObject):
 
         b = self.bridge
         b.state.connect(self._on_state)
+        b.ruler.connect(self._on_ruler)
         b.sync.connect(self._on_sync)
         b.frame.connect(self._on_frame)
         b.finished.connect(self._on_finished)
@@ -157,6 +161,7 @@ class AppController(QObject):
         self.window.cameraRequested.connect(self.open_camera)
         self.window.loginClicked.connect(self.go_login)
         self.window.recalibrateRequested.connect(self.request_recalibrate)
+        self.window.distanceRulerRequested.connect(self.open_distance_setup)
         self.window.skipFrontRequested.connect(self.request_skip_front)
         self.window.setupRequested.connect(self.configure_devices)
         self.window.settingsRequested.connect(self.open_settings)
@@ -213,7 +218,8 @@ class AppController(QObject):
             if dialog.exec() == CameraSetupDialog.Accepted:
                 side, front = dialog.result_values
                 self.opts = dataclasses.replace(self.opts, side=side, front=front,
-                                                side_video=None, front_video=None)
+                                                side_video=None, front_video=None,
+                                                distance_choice=dialog.distance_choice)
                 if mode == 'session' and auth is not None and self.auth is auth:
                     from alerts import machine_device_id
                     try:
@@ -324,6 +330,8 @@ class AppController(QObject):
         self._clear_notices()
         if self._settings_dialog is not None:
             self._settings_dialog.invalidate()
+        if self._distance_dialog is not None:
+            self._distance_dialog.reject()
         self._command_stop.set()
         if self._progress_dialog is not None:
             self._progress_dialog.close()
@@ -498,7 +506,14 @@ class AppController(QObject):
 
     def _run_engine(self, opts, auth, config_sync, mode):
         from ui.setup_view import media_rtsp_base, preferences
-        opts = dataclasses.replace(opts, stream_rtsp_base=media_rtsp_base(preferences(), self.base_url, opts.stream_rtsp_base))
+        owner = ("local", os.path.expanduser("~")) if auth is None else ("account", auth.base_url.rstrip("/"), str(auth.user_id),
+                                                 opts.workspace_id or "")
+        profiles = RulerProfiles(os.path.join(os.path.dirname(opts.outbox), "distance-calibration.db"),
+                                 (*owner, machine_device_id()))
+        choice = opts.distance_choice if opts.front == self.opts.front else None
+        self.opts = dataclasses.replace(self.opts, distance_choice=None)
+        opts = dataclasses.replace(opts, stream_rtsp_base=media_rtsp_base(preferences(), self.base_url, opts.stream_rtsp_base),
+                                   distance_profiles=profiles, distance_choice=choice)
         self.mode = mode
         self._leaving = False
         self._engine_error = None
@@ -514,6 +529,12 @@ class AppController(QObject):
         self.window.set_stream({}, False)
         self.tray.set_mode(mode)
         self.thread.start()
+        if self._ruler_retry_cm is not None:
+            cm, self._ruler_retry_cm = self._ruler_retry_cm, None
+            if self._distance_dialog is not None:
+                self.engine.request_distance_ruler("start", cm)
+        elif choice == "ruler":
+            self.open_distance_setup()
 
     def _stop_engine(self, then):
         """Dừng engine không chặn giao diện; xong thì gọi then(). Không có engine thì gọi ngay."""
@@ -576,6 +597,47 @@ class AppController(QObject):
         self.window.set_stream(s.get("stream") or {}, self.mode == "session")
         self.tray.set_state(s["state"])
 
+    def open_distance_setup(self):
+        if self.engine is None or self._leaving or self._distance_dialog is not None:
+            return
+        opts = self.engine.o
+        if (not opts.front_video and (opts.side_video or str(opts.front) == "-1")) or self.engine.front_skipped:
+            return
+        from ui.distance_setup import DistanceSetupDialog
+        dialog = DistanceSetupDialog(self.window)
+        self._distance_dialog = dialog
+        dialog.requested.connect(self._ruler_action)
+        dialog.finished.connect(self._ruler_closed)
+        dialog.open()
+        self.engine.request_distance_ruler("open")
+
+    @Slot(str, object)
+    def _ruler_action(self, action, cm):
+        if self._distance_dialog is None or self.engine is None or self._leaving:
+            return
+        if self._engine_error or self._state_stale or not self.thread.isRunning():
+            if action == "start":
+                self._ruler_retry_cm = cm
+                self.retry_camera()
+            else:
+                self._distance_dialog.update_view(dict(phase="failed", note="Camera đã dừng. Bấm Thử lại để kết nối."))
+            return
+        self.engine.request_distance_ruler(action, cm)
+
+    @Slot(dict)
+    def _on_ruler(self, status):
+        if self._distance_dialog is not None and not self._leaving:
+            self._distance_dialog.update_view(status)
+
+    @Slot(int)
+    def _ruler_closed(self, result):
+        dialog, self._distance_dialog = self._distance_dialog, None
+        self._ruler_retry_cm = None
+        if dialog is not None:
+            if result != QDialog.DialogCode.Accepted and self.engine is not None:
+                self.engine.request_distance_ruler("cancel")
+            dialog.deleteLater()
+
     def _check_state_freshness(self):
         if (self.mode == 'login' or self._leaving or self.engine is None or self._engine_error
                 or self._last_state_received is None or self._state_stale):
@@ -586,6 +648,8 @@ class AppController(QObject):
             self.window.set_state(dict(state="UNKNOWN", cameraRetry=True))
             self.window.hint.setText("Chưa nhận được hình mới. Kiểm tra camera rồi chọn Thử lại camera.")
             self.tray.set_state("UNKNOWN")
+            if self._distance_dialog is not None:
+                self._distance_dialog.update_view(dict(phase="failed", note="Chưa nhận được hình mới. Kiểm tra camera rồi bấm Thử lại."))
 
     def _on_sync(self, info):
         if self._leaving or self.mode == "login":
@@ -602,6 +666,9 @@ class AppController(QObject):
             self.tray.set_state("OFFLINE")
             if self._engine_error:
                 self.window.hint.setText(self._engine_error)
+            if self._distance_dialog is not None:
+                note = self._engine_error or "Camera đã dừng. Kiểm tra kết nối rồi bấm Thử lại."
+                self._distance_dialog.update_view(dict(phase="failed", note=note))
         if self.engine is not None:
             self.engine.want_frames = False
 

@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
     cameraRequested = Signal()
     loginClicked = Signal()                      # link "Đăng nhập" ở chế độ không đăng nhập
     recalibrateRequested = Signal()
+    distanceRulerRequested = Signal()
     skipFrontRequested = Signal()
     setupRequested = Signal()
     settingsRequested = Signal()
@@ -80,6 +81,10 @@ class MainWindow(QMainWindow):
         outer.addWidget(brand)
         self.stack = QStackedWidget()
         outer.addWidget(self.stack)
+        self.btn_distance_ruler = QPushButton("Hiệu chỉnh khoảng cách mắt–camera")
+        self.btn_distance_ruler.setMinimumHeight(44)
+        self.btn_distance_ruler.clicked.connect(self.distanceRulerRequested)
+        outer.addWidget(self.btn_distance_ruler)
         actions = QHBoxLayout()
         self.btn_setup = QPushButton("Thiết lập lại camera")
         self.btn_setup.setMinimumHeight(44)
@@ -141,7 +146,7 @@ class MainWindow(QMainWindow):
         stats = QGridLayout()
         stats.setHorizontalSpacing(16)
         stats.setVerticalSpacing(2)
-        cap1, cap2 = QLabel("Thời gian ngồi"), QLabel("Khoảng cách mắt – màn hình")
+        cap1, cap2 = QLabel("Thời gian ngồi"), QLabel("Khoảng cách mắt–camera")
         for c in (cap1, cap2):
             c.setObjectName("note")
             c.setWordWrap(True)
@@ -306,6 +311,7 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- chuyển trang
     def show_login(self):
         self.stack.setCurrentIndex(self.PAGE_LOGIN)
+        self.btn_distance_ruler.hide()
 
     def show_status(self):
         self.stack.setCurrentIndex(self.PAGE_STATUS)
@@ -331,6 +337,8 @@ class MainWindow(QMainWindow):
         if calibrating:
             self.calib_view.update_view(s.get("calib"), s.get("calibLeft", 0), self._calib_seconds(s))
         skipped = bool(s.get("frontSkipped"))
+        front_available = not skipped and bool((s.get("stream") or {}).get("frontAvailable"))
+        self.btn_distance_ruler.setVisible(front_available and not self.on_login_page())
         if skipped:
             self.front_note.setText("Camera trước đã bỏ qua. Chưa đo lệch vai và khoảng cách.")
         elif (s.get("stream") or {}).get("frontAvailable"):
@@ -357,7 +365,11 @@ class MainWindow(QMainWindow):
         self.btn_recal.setVisible(st in ("GOOD", "BAD", "AWAY", "UNKNOWN"))
         self.sit.setText(fmt_duration(s.get("sittingSec", 0)) if st not in ("OFFLINE",) else "00:00")
         d = s.get("distanceCm")
-        self.dist.setText("Chưa đo" if d is None or st in ("OFFLINE", "CALIBRATING") else f"{d:.0f} cm")
+        if d is None or st in ("OFFLINE", "CALIBRATING"):
+            self.dist.setText("Chưa đo")
+        else:
+            shown = f"{d:.1f}".removesuffix(".0").replace(".", ",")
+            self.dist.setText(f"{shown} cm")
 
     @staticmethod
     def _calib_seconds(s):

@@ -10,6 +10,7 @@ from notification_policy import NotificationPolicy
 
 class EngineBridge(QObject, EngineListener):
     state = Signal(dict)
+    ruler = Signal(dict)
     alert = Signal(dict)
     metrics = Signal(dict)
     sync = Signal(dict)
@@ -28,6 +29,7 @@ class EngineBridge(QObject, EngineListener):
 
     # --- EngineListener (gọi trong luồng engine) ---
     def on_state(self, s): self.state.emit(s)
+    def on_ruler(self, status): self.ruler.emit(status)
     def on_alert(self, e): self.alert.emit(e)
     def on_metrics(self, m): self.metrics.emit(m)
     def on_sync(self, i): self.sync.emit(i)

@@ -45,13 +45,14 @@ def snapshot(index, capture=None):
 
 
 class CameraSetupDialog(QDialog):
-    SELECT_SIDE, CHECK_SIDE, SELECT_FRONT = range(3)
+    SELECT_SIDE, CHECK_SIDE, SELECT_FRONT, CHOOSE_DISTANCE = range(4)
 
     def __init__(self, side, front, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Thiết lập Posture Monitor")
         self.resize(530, 570)
         self.result_values = None
+        self.distance_choice = None
         self.checked_cameras = None
         self.task = None
         self.stage = self.SELECT_SIDE
@@ -101,6 +102,14 @@ class CameraSetupDialog(QDialog):
         self.skip.setMinimumHeight(44)
         self.skip.clicked.connect(lambda: self.save("-1"))
         layout.addWidget(self.skip)
+        self.ruler_option = QPushButton("Hiệu chỉnh bằng thước")
+        self.ruler_option.setObjectName("primary")
+        self.ruler_option.clicked.connect(lambda: self._choose_distance("ruler"))
+        self.default_option = QPushButton("Dùng ước lượng mặc định")
+        self.default_option.clicked.connect(lambda: self._choose_distance("default"))
+        for option in (self.ruler_option, self.default_option):
+            option.setMinimumHeight(44)
+            layout.addWidget(option)
         self.space = QWidget()
         layout.addWidget(self.space, 1)
 
@@ -141,43 +150,52 @@ class CameraSetupDialog(QDialog):
         return combo
 
     def _source(self):
-        combo = self.front if self.stage == self.SELECT_FRONT else self.side
+        front = self.stage in (self.SELECT_FRONT, self.CHOOSE_DISTANCE)
+        combo = self.front if front else self.side
         index = camera_index(combo.currentText())
-        if self.stage == self.SELECT_FRONT and index == self.confirmed_side:
+        if front and index == self.confirmed_side:
             raise ValueError("Camera này đang dùng làm camera hông. Chọn camera khác hoặc bấm Bỏ qua.")
         return index
 
     def _image(self):
         try:
-            return self.verified.get((self.stage, self._source()))
+            stage = self.SELECT_FRONT if self.stage == self.CHOOSE_DISTANCE else self.stage
+            return self.verified.get((stage, self._source()))
         except ValueError:
             return None
 
     def render_stage(self):
         selecting = self.stage == self.SELECT_SIDE
-        front = self.stage == self.SELECT_FRONT
+        choose_distance = self.stage == self.CHOOSE_DISTANCE
+        front = self.stage in (self.SELECT_FRONT, self.CHOOSE_DISTANCE)
         image = self._image()
         self.error.clear()
         self.error.hide()
-        self.title.setText(("Chọn camera hông", "Kiểm tra hình camera hông", "Thêm camera trước?")[self.stage])
+        self.title.setText(("Chọn camera hông", "Kiểm tra hình camera hông", "Thêm camera trước?",
+                            "Hiệu chỉnh khoảng cách mắt–camera")[self.stage])
         self.guide.setText(
             "Chọn camera đặt bên cạnh ghế, ngang vai và nhìn nghiêng khoảng 90°. Góc này giúp theo dõi cổ và lưng."
             if not front else "Đặt camera trước ngang tầm mắt. Kiểm tra để thấy rõ mặt và cả hai vai.")
         self.placement.setVisible(selecting)
         self.space.setVisible(selecting)
         self.side.setVisible(selecting)
-        self.front.setVisible(front)
+        if choose_distance:
+            self.guide.setText("Dùng thước để đo khoảng cách thật hoặc tiếp tục với ước lượng mặc định.")
+        self.front.setVisible(front and not choose_distance)
         self.image.setVisible(not selecting)
+        self.ruler_option.setVisible(choose_distance)
+        self.default_option.setVisible(choose_distance)
         self.image.setAccessibleName("Ảnh kiểm tra camera trước" if front else "Ảnh kiểm tra camera hông")
         self.image.set_images([image] if image is not None else [])
-        self.feedback.setVisible(image is not None)
+        self.feedback.setVisible(image is not None and not choose_distance)
         self.feedback.setText(
             "Nếu thấy rõ mặt và hai vai trong ảnh, chọn Dùng camera trước."
             if front else "Nếu thấy tai, vai và hông từ bên cạnh, chọn Hình đúng. Nếu cần chỉnh góc, chụp lại.")
-        self.skip.setVisible(front)
-        self.skip_note.setVisible(front)
+        self.skip.setVisible(front and not choose_distance)
+        self.skip_note.setVisible(front and not choose_distance)
         self.back.setText("Hủy" if selecting else "Chọn camera khác" if not front else "Quay lại")
-        self.check.setVisible(not selecting)
+        self.check.setVisible(not selecting and not choose_distance)
+        self.next.setVisible(not choose_distance)
         self.check.setText("Chụp lại" if image is not None else "Kiểm tra hình")
         self.next.setText("Kiểm tra hình" if selecting else "Dùng camera trước" if front else "Hình đúng")
         self.next.setEnabled(self.task is None and (selecting or image is not None))
@@ -200,8 +218,14 @@ class CameraSetupDialog(QDialog):
                 self.stage = self.SELECT_FRONT
                 self.render_stage()
                 self.front.setFocus()
-            else:
-                self.save(str(self._source()))
+            elif self.stage == self.SELECT_FRONT:
+                self.stage = self.CHOOSE_DISTANCE
+                self.render_stage()
+                self.ruler_option.setFocus()
+
+    def _choose_distance(self, choice):
+        self.distance_choice = choice
+        self.save(str(self._source()))
 
     def go_back(self):
         if self.task is not None:
