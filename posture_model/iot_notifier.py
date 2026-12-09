@@ -298,7 +298,10 @@ class IotNotifier:
         self.client.send(method, path, body)
 
     def _on_connect(self):
-        """Chạy trong luồng nền khi thiết bị vừa nối (lại): gửi cấu hình tiếng và trạng thái gần nhất."""
+        """Chạy trong luồng nền khi thiết bị vừa nối (lại): gửi cấu hình tiếng và trạng thái gần nhất.
+        Bỏ qua khi vừa tắt thiết bị: kết quả ping đang bay lúc dừng có thể vẫn báo "vừa nối"."""
+        if not self.enabled:
+            return
         body = {}
         if self.app_cfg is not None:
             body["soundOn"] = bool(self.app_cfg["notify_sound"])
