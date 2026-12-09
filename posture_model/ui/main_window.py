@@ -172,6 +172,7 @@ class MainWindow(QMainWindow):
         left = QVBoxLayout()
         left.setSpacing(2)
         self.conn = ConnectionDot()
+        self.conn.text.setWordWrap(True)
         left.addWidget(self.conn)
         self.account = QLabel("")
         self.account.setObjectName("note")

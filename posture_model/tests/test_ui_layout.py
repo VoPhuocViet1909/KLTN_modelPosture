@@ -6,6 +6,7 @@ import sys
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from ui.main_window import MainWindow
 from ui.camera_setup import CameraSetupDialog
@@ -76,6 +77,11 @@ def main():
     if output:
         app.processEvents()
         window.grab().save(str(output / "desktop-3d-distance.png"))
+    window.resize(400, 400)
+    QTest.qWait(30)
+    assert scroll.horizontalScrollBar().maximum() == 0
+    assert illustration.example.width() >= 110 and illustration.reference.width() >= 110
+    window.resize(560, 760)
     window.set_state(dict(multiple, frontSkipped=True))
     assert illustration.example.pose == "SLOUCH" and not illustration.choice.isVisible()
     window.set_state(dict(state="BAD", neck="BAD", frontSkipped=True))
@@ -112,7 +118,6 @@ def main():
         assert window.badge.text.text() == label
         assert window.hint.text() and not illustration.isVisible()
         if output:
-            from PySide6.QtTest import QTest
             QTest.qWait(700)
             window.grab().save(str(output / f'desktop-{state.lower()}.png'))
     window.hide()
