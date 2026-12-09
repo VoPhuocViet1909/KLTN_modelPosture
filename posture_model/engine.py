@@ -210,6 +210,7 @@ class PostureEngine:
         self._stream_requests = queue.SimpleQueue()
         self._ruler_requests = queue.SimpleQueue()
         self.ruler = None
+        self._shoulder_variant = "tilt"
 
     # ---------------------------------------------------------------- điều khiển
     def user_id(self):
@@ -412,7 +413,7 @@ class PostureEngine:
         self.pres, self.rem = PresenceTracker(), Reminders()
         apply_config(cfg, self.trackers, self.rem, self.pres)
         self.elog = EventLog(o.events, self.model_cfg.get("version"), wall_t0=time.time(), user_id=self.user_id(),
-                             listeners=[self.notifier, self._relay_alert])
+                             listeners=[self._notify_local, self._relay_alert])
         if self.auth is not None and o.workspace_db:
             self.elog.listeners.append(self._save_profile_calibration)
         if self.iot is not None:
@@ -527,6 +528,22 @@ class PostureEngine:
             if self.o.setup_context is not None and not self._front_off:
                 from workspace_setup import WorkspaceSetup, now
                 WorkspaceSetup(self.o.workspace_db).confirm(self.o.setup_context, 'CALIBRATION', now())
+
+    def _reminder_state(self, tracker):
+        details = {"number": tracker.reminder_number}
+        if tracker.alert_type == "NECK_TRUNK":
+            details.update(postureClass=tracker.current_label, changed=tracker.label_changed)
+        elif tracker.alert_type == "SHOULDER_TILT":
+            details["variant"] = self._shoulder_variant
+        return details
+
+    def _notify_local(self, event):
+        # Giữ ngữ cảnh hiển thị trên máy, bên ngoài sự kiện đã chuẩn hóa để gửi máy chủ.
+        if event.get("notify"):
+            tracker = next((t for t in self.trackers if t.alert_type == event.get("alertType")), None)
+            if tracker is not None:
+                event = dict(event, postureReminder=self._reminder_state(tracker))
+        self.notifier(event)
 
     def _relay_alert(self, ev):
         if ev.get("notify"):
@@ -691,6 +708,7 @@ class PostureEngine:
                 if side_missing is None:
                     side_missing = time.monotonic()
                     self._neck_observed = False
+                    tr_neck.observe_label(None)
                     buf.clear(); valid_buf.clear()
                     self._observe('UNKNOWN')
                     self.listener.on_state(dict(state='UNKNOWN', stream=self.stream_info()))
@@ -905,6 +923,8 @@ class PostureEngine:
                                             mp, self.posture_classes,
                                             "BAD" if tr_neck.status in ("BAD", "CANH BAO")
                                             else "GOOD" if tr_neck.status == "GOOD" else None))
+                            label = snap["postureClass"] if self._neck_observed and bad is True else None
+                            tr_neck.observe_label(label, recovering=bad is False)
                             emit(neck_events)
 
                     # ---- nhánh 2: lệch vai (+ nhún vai khi bật shoulder_raise_on)
@@ -925,7 +945,8 @@ class PostureEngine:
                         if t_hist:
                             t_med = float(np.median(t_hist))
                             on, off = cfg["shoulder_tilt_on"], cfg["shoulder_tilt_off"]
-                            bad = True if abs(t_med) > on else False if abs(t_med) < off else None
+                            tilt_bad = abs(t_med) > on
+                            bad = True if tilt_bad else False if abs(t_med) < off else None
                             snap["tiltRel"] = t_med
                             if raise_en and r_hist:
                                 r_med = float(np.median(r_hist))
@@ -949,6 +970,8 @@ class PostureEngine:
                             if moving:
                                 tr_tilt.hold_reset()       # chưa CANH BAO: đếm lại alert_sec sau khi hết cử động
                             else:
+                                if ok and bad is True:
+                                    self._shoulder_variant = "tilt" if tilt_bad else "raised"
                                 emit(tr_tilt.update(bad if ok else None, now))
 
                     # ---- nhánh 3: khoảng cách mắt – màn hình
@@ -1013,6 +1036,8 @@ class PostureEngine:
                     neck=tr_neck.status, tilt=tr_tilt.status if tilt_base is not None else "...",
                     distance=tr_dist.status if ed is not None else "...", pBad=snap.get("pBad"),
                     postureClass=pcls, postureLabel=posture_class.class_label_vi(pcls),
+                    postureReminders={t.alert_type: self._reminder_state(t) for t in trackers if t.alerting},
+                    shoulderVariant=self._shoulder_variant,
                     postureProbs=snap.get("postureProbs") if pcls else None,
                     frontSkipped=cap_f is None or self._front_off, stream=self.stream_info(),
                     calib=self._calib_payload(progress, cal_fail, now, cap_f is not None) if calibrating else None)

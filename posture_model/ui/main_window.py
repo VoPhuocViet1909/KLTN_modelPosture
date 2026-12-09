@@ -7,35 +7,10 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
 from ui import icons
 from ui.calibration_view import CalibrationView
 from ui.login_view import LoginView
+from ui.posture_alerts import POSTURE_GROUPS, active_issues
 from ui.posture_illustration import PostureIllustration
 from ui.tokens import color
 from ui.widgets import Banner, ConnectionDot, StateBadge, tabular
-
-
-BAD_STATES = {"BAD", "CANH BAO"}
-POSTURE_GUIDANCE = {
-    "FORWARD_HEAD": ("Đầu đang đưa ra trước", "Thu nhẹ cằm, đưa đầu về trên vai."),
-    "SLOUCH": ("Đang gù lưng", "Duỗi nhẹ lưng và để vai thả lỏng."),
-    "LEAN_FORWARD": ("Đang cúi người về trước", "Đưa thân người về thẳng trên hông."),
-    "LEAN_BACKWARD": ("Đang ngả người ra sau", "Đưa thân người nhẹ về phía trước, về thẳng trên hông."),
-    "NECK_EXTENSION": ("Đang ngửa cổ", "Hạ nhẹ cằm và nhìn thẳng về màn hình."),
-}
-
-
-def posture_issues(state):
-    issues = []
-    bad_neck = state.get("neck") in BAD_STATES
-    posture_class = state.get("postureClass")
-    if posture_class in POSTURE_GUIDANCE:
-        issues.append((posture_class, *POSTURE_GUIDANCE[posture_class]))
-    elif bad_neck:
-        issues.append((None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung."))
-    if not state.get("frontSkipped"):
-        if state.get("tilt") in BAD_STATES:
-            issues.append(("SHOULDER", "Vai đang lệch hoặc nhô lên", "Thả lỏng vai và giữ hai vai ngang nhau."))
-        if state.get("distance") in BAD_STATES:
-            issues.append(("TOO_CLOSE", "Đang ngồi quá gần màn hình", "Lùi ghế ra xa màn hình."))
-    return issues or [(None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")]
 
 
 def fmt_duration(sec):
@@ -109,6 +84,7 @@ class MainWindow(QMainWindow):
         outer.setSpacing(12)
 
         self.banner = Banner()
+        self._banner_issue = None
 
         panel = QFrame()
         panel.setObjectName("panel")
@@ -328,8 +304,9 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- cập nhật từ engine
     def set_state(self, s):
         st = s.get("state", "OFFLINE")
-        issues = posture_issues(s) if st == "BAD" else ()
-        self.illustration.set_issues(st, issues)
+        issues = active_issues(s) if st == "BAD" else ()
+        self.illustration.set_issues(st, [(code, title, tip) for _, code, _, title, tip in issues])
+        self._set_posture_banner(issues)
         self.badge.set_state(st)
         calibrating = st == "CALIBRATING"
         self.btn_retry.setVisible(st == "CAMERA_LOST" or bool(s.get("cameraRetry")))
@@ -346,10 +323,6 @@ class MainWindow(QMainWindow):
         else:
             self.front_note.clear()
         self.front_note.setVisible(bool(self.front_note.text()))
-        notice_status = {"NECK_TRUNK": "neck", "SHOULDER_TILT": "tilt", "TOO_CLOSE": "distance"}
-        notice_metric = notice_status.get(getattr(self, "_notice_type", None))
-        if notice_metric and (st != "BAD" or s.get(notice_metric) not in BAD_STATES):
-            self.banner.hide()
         if st == "AWAY":
             self.hint.setText("Không thấy bạn trước camera.")
         elif st == "OFFLINE":
@@ -359,7 +332,7 @@ class MainWindow(QMainWindow):
         elif st == 'CAMERA_LOST':
             self.hint.setText('Kiểm tra camera rồi chọn Thử lại camera hoặc Thiết lập lại camera.')
         elif st == "BAD":
-            self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, title, tip in issues))
+            self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, _, _, title, tip in issues))
         else:
             self.hint.clear()
         self.btn_recal.setVisible(st in ("GOOD", "BAD", "AWAY", "UNKNOWN"))
@@ -385,6 +358,23 @@ class MainWindow(QMainWindow):
             self.config_status.setText(self.config_status.text() + '\n' + info['workspaceStatus'])
         self.config_status.setVisible(bool(self.config_status.text()))
 
+    def _set_posture_banner(self, issues):
+        active = [issue for issue in issues if issue[0] is not None and issue[2] > 0]
+        if not active:
+            if self._banner_issue is not None:
+                self.clear_notices()
+            return
+        current_group = self._banner_issue[0] if self._banner_issue else None
+        group, _, _, title, tip = max(active, key=lambda issue: (issue[2], issue[0] == current_group))
+        notice = (group, title, tip)
+        if notice != self._banner_issue or self.banner.isHidden():
+            self.banner.show_alert(*notice, persistent=True)
+            self._banner_issue = notice
+
+    def clear_notices(self):
+        self._banner_issue = None
+        self.banner.hide()
+
     def show_notice(self, alert_type, title, body):
-        self._notice_type = alert_type
-        self.banner.show_alert(alert_type, title, body)
+        if alert_type not in POSTURE_GROUPS and self._banner_issue is None:
+            self.banner.show_alert(alert_type, title, body)

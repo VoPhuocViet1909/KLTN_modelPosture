@@ -59,7 +59,7 @@ def main():
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
     def notice(severity):
-        ctl._on_notice("Kiểm cảnh báo", "Nội dung kiểm tự động", severity, "NECK_TRUNK", "ALERT_STARTED")
+        ctl._on_notice("Kiểm cảnh báo", "Nội dung kiểm tự động", severity, "SIT_TOO_LONG", "ALERT_STARTED")
 
     with patch.object(ctl.tray, "isVisible", return_value=True), patch.object(ctl.tray, "showMessage") as toast, patch("ui.controller.threading.Thread") as sound:
         notice("LOW")

@@ -161,7 +161,9 @@ của đúng phiên. Baseline thô lấy từ hai nguồn có thật:
 
 ## Lời nhắc theo mức và nhắc ngồi lâu
 
-- Mỗi `alertType` trong `ui/labels.json` có `messages` cho mức 1/2/3; `format_message` (dùng chung cho toast, banner, popup và `ui/bridge.py`) chọn theo `ev["level"]`. Nội dung theo `TaiLieu/KeHoach_LLM_TuVanSucKhoe.md` mục 1.
+- Desktop hiện từng lỗi cổ/thân, vai và khoảng cách đang nhận diện. Mỗi dòng có hướng dẫn và thêm “Nhắc lần N” từ lần thứ hai. Banner lấy nhóm đang cảnh báo có số lần nhắc cao nhất và giữ nhóm đang hiện khi bằng nhau. Nếu nhãn cổ/thân đổi hoặc có lúc chưa xác định trong cùng đợt, lời nhắc lặp dùng tên nhóm và nêu lỗi hiện tại nếu biết.
+- Engine gửi số lần nhắc và ngữ cảnh trong trạng thái Qt. Sự kiện cảnh báo vẫn điều khiển bíp, toast và popup theo tùy chọn và mức độ. Mặc định cảnh báo sau 5 giây, nhắc lại mỗi 240 giây và giữ quy tắc hạn chế thông báo lặp. Các thông báo khác tiếp tục lấy lời nhắc theo mức trong `ui/labels.json`.
+- Tái hiện bằng `python posture_model/tests/check_posture_reminders.py` từ thư mục gốc. Hai ảnh Qt offscreen dùng dữ liệu mô phỏng. [Gù lưng và lệch vai](../docs/e2e-evidence/desktop-posture-reminders/two-alerts.png) · [Sau khi chỉnh vai và mở lại cửa sổ](../docs/e2e-evidence/desktop-posture-reminders/back-only.png)
 - `SIT_TOO_LONG` (`alerts.py`, `Reminders`): nhắc lần đầu ở `sit_limit_min` (mặc định **30** phút), sau đó mỗi `sit_repeat_min`. Mức theo số phút đã ngồi (hằng số `SIT_LEVEL_MIN = (60, 90)`): dưới 60 phút = LOW/1 (toast), 60–89 phút = MEDIUM/2 (toast + bíp), từ 90 phút = HIGH/3 (thêm popup). Không có khóa cấu hình mới, schema không đổi.
 
 ## Hiệu chỉnh khoảng cách mắt–camera

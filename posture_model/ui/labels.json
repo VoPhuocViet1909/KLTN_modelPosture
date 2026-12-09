@@ -9,15 +9,15 @@
     "UNKNOWN": {"label": "Chưa đủ dữ liệu", "icon": "circle-off"},
     "CAMERA_LOST": {"label": "Mất kết nối camera", "icon": "circle-off"}
   },
-  "_evidence": "Nguồn lời nhắc theo mức (TaiLieu/KeHoach_LLM_TuVanSucKhoe.md mục 1): NECK_TRUNK S6, S3, S7; TOO_CLOSE S1; EYE_BREAK S4, S5; SIT_TOO_LONG S10, S12, S9, S7, S11. messages[mức] chọn theo level của sự kiện, message = câu mức 1.",
+  "_evidence": "Nguồn lời nhắc theo mức (TaiLieu/KeHoach_LLM_TuVanSucKhoe.md mục 1): NECK_TRUNK dùng lời nhắc chung theo yêu cầu Desktop; TOO_CLOSE S1; EYE_BREAK S4, S5; SIT_TOO_LONG S10, S12, S9, S7, S11. messages[mức] chọn theo level của sự kiện, message = câu mức 1.",
   "alert": {
     "NECK_TRUNK": {
       "label": "Cúi cổ, gù lưng",
       "message": "Bạn đang cúi đầu hoặc gù lưng. Ngồi thẳng, kéo vai ra sau nhé.",
       "messages": {
         "1": "Bạn đang cúi đầu hoặc gù lưng. Ngồi thẳng, kéo vai ra sau nhé.",
-        "2": "Cúi đầu càng sâu, cổ càng chịu nặng: khoảng 12 kg ở 15°, 18 kg ở 30°. Nâng màn hình ngang tầm mắt nhé.",
-        "3": "Bạn đã cúi/gù khá lâu. Thói quen này liên quan đến mỏi, đau cổ vai gáy. Đứng dậy duỗi cổ rồi chỉnh lại chỗ ngồi."
+        "2": "Hãy tạm dừng một chút để kiểm tra lại tư thế cổ và lưng.",
+        "3": "Thử ngồi thẳng lại và tựa nhẹ lưng vào ghế."
       },
       "group": "posture", "icon": "triangle-alert"
     },

@@ -16,6 +16,7 @@ import math
 from datetime import datetime
 from notification_policy import NotificationPolicy
 
+from ui.posture_alerts import POSTURE_GROUPS, posture_text
 from ui.tokens import labels
 
 # Tên + lời nhắc lấy từ ui/labels.json (khớp ALERT_LABEL của web và bảng 3.5 KeHoach_NgonNguThietKe.md).
@@ -43,9 +44,14 @@ def ascii_vi(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
 
 
-def format_message(ev, cfg=None, tips=None):
-    title, body = MESSAGES.get(ev.get("alertType"), ("Cảnh báo", "Hãy điều chỉnh tư thế."))
-    if ev.get("alertType") in MESSAGES:
+def format_message(ev, cfg=None, tips=None, *, use_posture_context=False):
+    group = ev.get("alertType")
+    reminder = ev.get("postureReminder")
+    if use_posture_context and group in POSTURE_GROUPS and reminder is not None:
+        return posture_text(group, reminder.get("postureClass"), reminder.get("number", 0),
+                            reminder.get("changed", False), reminder.get("variant"))
+    title, body = MESSAGES.get(group, ("Cảnh báo", "Hãy điều chỉnh tư thế."))
+    if group in MESSAGES:
         body = message_for_level(ev["alertType"], ev.get("level", 1))
     data = dict(ev)
     data.setdefault("distanceCm", (ev.get("snapshot") or {}).get("distanceCm", "?"))
