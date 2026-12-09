@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget,
                                QScrollArea, QVBoxLayout, QWidget)
 
+from posture_guidance import POSTURE_GUIDANCE, neck_reminder
 from ui import icons
 from ui.calibration_view import CalibrationView
 from ui.login_view import LoginView
@@ -13,13 +14,6 @@ from ui.widgets import Banner, ConnectionDot, StateBadge, tabular
 
 
 BAD_STATES = {"BAD", "CANH BAO"}
-POSTURE_GUIDANCE = {
-    "FORWARD_HEAD": ("Đầu đang đưa ra trước", "Thu nhẹ cằm, đưa đầu về trên vai."),
-    "SLOUCH": ("Đang gù lưng", "Duỗi nhẹ lưng và để vai thả lỏng."),
-    "LEAN_FORWARD": ("Đang cúi người về trước", "Đưa thân người về thẳng trên hông."),
-    "LEAN_BACKWARD": ("Đang ngả người ra sau", "Đưa thân người nhẹ về phía trước, về thẳng trên hông."),
-    "NECK_EXTENSION": ("Đang ngửa cổ", "Hạ nhẹ cằm và nhìn thẳng về màn hình."),
-}
 
 
 def posture_issues(state):
@@ -125,10 +119,16 @@ class MainWindow(QMainWindow):
         pl.setSpacing(8)
         self.badge = StateBadge()
         pl.addWidget(self.badge)
+        self.primary_alert = Banner()
+        self.primary_alert.title.setObjectName("sectionTitle")
+        self.primary_alert.title.setWordWrap(True)
+        pl.addWidget(self.primary_alert)
+        self.primary_group = None
+        self.primary_content = None
         self.hint = QLabel("")
         self.hint.setTextFormat(Qt.PlainText)
         self.hint.setAccessibleName("Điều cần chỉnh")
-        self.hint.setAlignment(Qt.AlignCenter)
+        self.hint.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.hint.setWordWrap(True)
         pl.addWidget(self.hint)
         self.illustration = PostureIllustration()
@@ -350,6 +350,9 @@ class MainWindow(QMainWindow):
         notice_metric = notice_status.get(getattr(self, "_notice_type", None))
         if notice_metric and (st != "BAD" or s.get(notice_metric) not in BAD_STATES):
             self.banner.hide()
+        if st != "BAD":
+            self.primary_group = None
+            self.primary_alert.hide()
         if st == "AWAY":
             self.hint.setText("Không thấy bạn trước camera.")
         elif st == "OFFLINE":
@@ -359,7 +362,7 @@ class MainWindow(QMainWindow):
         elif st == 'CAMERA_LOST':
             self.hint.setText('Kiểm tra camera rồi chọn Thử lại camera hoặc Thiết lập lại camera.')
         elif st == "BAD":
-            self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, title, tip in issues))
+            self._show_issues(s, issues)
         else:
             self.hint.clear()
         self.btn_recal.setVisible(st in ("GOOD", "BAD", "AWAY", "UNKNOWN"))
@@ -385,6 +388,36 @@ class MainWindow(QMainWindow):
             self.config_status.setText(self.config_status.text() + '\n' + info['workspaceStatus'])
         self.config_status.setVisible(bool(self.config_status.text()))
 
+    def _show_issues(self, state, issues):
+        numbers = state.get("reminderNumbers", {})
+        rows = []
+        for code, title, tip in issues:
+            group = {"SHOULDER": "SHOULDER_TILT", "TOO_CLOSE": "TOO_CLOSE"}.get(code, "NECK_TRUNK")
+            number = numbers.get(group, 0)
+            if group == "NECK_TRUNK" and number:
+                title, tip = neck_reminder(code, state.get("consistentClass"), number)
+            if number > 1:
+                title += f" · Nhắc lần {number}"
+            rows.append((group, number, title, tip))
+        primary = max(rows, key=lambda row: (row[1], row[0] == self.primary_group))
+        remaining = rows
+        if primary[1]:
+            group, _, title, tip = primary
+            self.primary_group = group
+            content = group, title, tip
+            if self.primary_content != content or self.primary_alert.isHidden():
+                self.primary_alert.show_alert(*content, persistent=True)
+                self.primary_content = content
+            remaining = [row for row in rows if row != primary]
+            if getattr(self, "_notice_type", None) in numbers:
+                self.banner.hide()
+        else:
+            self.primary_group = None
+            self.primary_alert.hide()
+        self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, _, title, tip in remaining))
+
     def show_notice(self, alert_type, title, body):
+        if self.primary_group and alert_type in ("NECK_TRUNK", "SHOULDER_TILT", "TOO_CLOSE"):
+            return
         self._notice_type = alert_type
         self.banner.show_alert(alert_type, title, body)

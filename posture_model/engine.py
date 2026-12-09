@@ -412,7 +412,7 @@ class PostureEngine:
         self.pres, self.rem = PresenceTracker(), Reminders()
         apply_config(cfg, self.trackers, self.rem, self.pres)
         self.elog = EventLog(o.events, self.model_cfg.get("version"), wall_t0=time.time(), user_id=self.user_id(),
-                             listeners=[self.notifier, self._relay_alert])
+                             listeners=[self._notify_local, self._relay_alert])
         if self.auth is not None and o.workspace_db:
             self.elog.listeners.append(self._save_profile_calibration)
         if self.iot is not None:
@@ -527,6 +527,17 @@ class PostureEngine:
             if self.o.setup_context is not None and not self._front_off:
                 from workspace_setup import WorkspaceSetup, now
                 WorkspaceSetup(self.o.workspace_db).confirm(self.o.setup_context, 'CALIBRATION', now())
+
+    def _notify_local(self, ev):
+        # Local presentation context stays out of the event log and outbox.
+        for tracker in self.trackers:
+            if ev.get("notify") and tracker.alert_type == ev.get("alertType"):
+                ev = dict(ev, reminderNumber=tracker.reminder_number)
+                if tracker is self.tr_neck:
+                    ev.update(currentClass=self.snap.get("postureClass"),
+                              consistentClass=tracker.consistent_class)
+                break
+        self.notifier(ev)
 
     def _relay_alert(self, ev):
         if ev.get("notify"):
@@ -898,8 +909,9 @@ class PostureEngine:
                                 snap.update(neck=ang["neck"], trunk=ang["trunk"], headPitch=ang["head_pitch"])
                             snap.update(pBad=p_med, rulaB=None if rula_lab is None or not np.isfinite(rula_lab)
                                         else int(rula_lab))
-                            neck_events = tr_neck.update(bad, now)
                             mp = posture_class.mean_probs(pc_hist)
+                            detected = posture_class.pick_posture_class(mp, self.posture_classes, "BAD")
+                            neck_events = tr_neck.update(bad, now, detected if self._neck_observed else None)
                             snap.update(postureProbs=posture_class.probs_dict(mp, self.posture_classes),
                                         postureClass=posture_class.pick_posture_class(
                                             mp, self.posture_classes,
@@ -1010,6 +1022,8 @@ class PostureEngine:
                     state=st, calibrating=calibrating, calibLeft=max(left, 0) if calibrating else 0.0,
                     sittingSec=rem.sitting_sec(now), away=pres.away,
                     distanceCm=None if not np.isfinite(d_med) or ed is None else float(d_med),
+                    reminderNumbers={t.alert_type: t.reminder_number for t in trackers if t.alerting},
+                    consistentClass=tr_neck.consistent_class,
                     neck=tr_neck.status, tilt=tr_tilt.status if tilt_base is not None else "...",
                     distance=tr_dist.status if ed is not None else "...", pBad=snap.get("pBad"),
                     postureClass=pcls, postureLabel=posture_class.class_label_vi(pcls),

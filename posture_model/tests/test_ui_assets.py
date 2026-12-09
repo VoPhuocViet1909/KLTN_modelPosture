@@ -63,6 +63,17 @@ def test_notifier_uses_labels():
     assert "41 cm" in b and "50 cm" in b
 
 
+def test_local_neck_notification_uses_episode_class():
+    from notifier import format_message
+    ev = dict(alertType="NECK_TRUNK", eventType="ALERT_REPEATED", level=2,
+              reminderNumber=2, currentClass="SLOUCH", consistentClass="SLOUCH")
+    title, body = format_message(ev)
+    assert "gù lưng (nhắc lần 2)" in title and "vẫn đang khom" in body
+    title, body = format_message(dict(ev, consistentClass=None))
+    assert title == "Tư thế cổ và lưng (nhắc lần 2)" and "Hiện tại: đang gù lưng" in body
+    assert "kg" not in body and "chưa phân loại" not in body
+
+
 def test_messages_have_three_levels():
     for k, v in labels()["alert"].items():
         assert set(v["messages"]) == {"1", "2", "3"}, k

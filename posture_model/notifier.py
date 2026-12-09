@@ -14,6 +14,7 @@ import time
 import unicodedata
 import math
 from datetime import datetime
+from posture_guidance import neck_reminder
 from notification_policy import NotificationPolicy
 
 from ui.tokens import labels
@@ -55,8 +56,11 @@ def format_message(ev, cfg=None, tips=None):
         body = body.format(**data)
     except (KeyError, ValueError):
         pass
+    local_neck = ev.get("alertType") == "NECK_TRUNK" and "currentClass" in ev
+    if local_neck:
+        title, body = neck_reminder(ev["currentClass"], ev.get("consistentClass"), ev["reminderNumber"])
     if ev.get("eventType") == "ALERT_REPEATED":
-        title += labels()["ui"]["repeat_suffix"].format(level=ev.get("level", 2))
+        title += labels()["ui"]["repeat_suffix"].format(level=ev.get("reminderNumber", ev.get("level", 2)))
     evidence = explanation(ev)
     tip = tips.tip_for(ev.get("alertType")) if tips is not None and ev.get("eventType") in ("ALERT_STARTED", "ALERT_REPEATED") else None
     return title, body + ('\n' + evidence if evidence else '') + ('\nMẹo: ' + tip if tip else '')
@@ -65,7 +69,7 @@ def format_message(ev, cfg=None, tips=None):
 def explanation(ev):
     """Use measured values only; a binary classifier cannot name a specific cause."""
     facts = []
-    if ev.get('alertType') == 'NECK_TRUNK':
+    if ev.get('alertType') == 'NECK_TRUNK' and 'currentClass' not in ev:
         facts.append('Mô hình nhận diện tư thế sai; chưa phân loại nguyên nhân cụ thể.')
     snapshot = ev.get('snapshot') or {}
     for kind, key, label, unit in [('TOO_CLOSE', 'distanceCm', 'Khoảng cách đo được', 'cm'),

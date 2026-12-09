@@ -226,12 +226,15 @@ class Banner(QFrame):
         self._timer.timeout.connect(self.hide)
         self.hide()
 
-    def show_alert(self, alert_type, title, body):
+    def show_alert(self, alert_type, title, body, persistent=False):
         info = alert_info(alert_type)
         col = color("primary") if info["group"] == "rest" else status_color("BAD")
         self.icon.setPixmap(icons.pixmap(info["icon"], col, 20))
         self.title.setText(title)
         self.body.setText(body)
         self.show()
-        self._timer.start()
+        if persistent:
+            self._timer.stop()
+        else:
+            self._timer.start()
         self.setAccessibleName(f"{title}. {body}")
