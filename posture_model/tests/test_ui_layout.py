@@ -37,6 +37,20 @@ def main():
     assert window.sit.text() == '02:05' and window.dist.text() == '62 cm'
     if output:
         window.grab().save(str(output / 'desktop-status.png'))
+    window.set_state(dict(state="BAD", neck="BAD", postureClass="FORWARD_HEAD", frontSkipped=True))
+    assert "Đầu đang đưa ra trước" in window.hint.text()
+    assert "Thu nhẹ cằm, đưa đầu về trên vai" in window.hint.text()
+    assert window.front_note.isVisible()
+    window.set_state(dict(state="BAD", neck="BAD", postureClass="SLOUCH", tilt="CANH BAO", distance="BAD"))
+    assert all(issue in window.hint.text() for issue in ("gù lưng", "Vai đang lệch", "quá gần"))
+    assert not window.front_note.isVisible()
+    window.set_state(dict(state="BAD", neck="BAD", frontSkipped=True))
+    assert "Chưa xác định được kiểu sai" in window.hint.text()
+    window.set_state(dict(state="BAD", neck="GOOD", tilt="BAD"))
+    assert "Vai đang lệch" in window.hint.text() and "Chưa xác định" not in window.hint.text()
+    window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
+    window.set_state(dict(state="GOOD", frontSkipped=True))
+    assert not window.hint.text() and not window.banner.isVisible() and window.front_note.isVisible()
     dialog = SetupDialog('1', '-1', 'http://localhost:8080')
     assert dialog.front.currentText() == 'Không dùng camera trước'
     assert dialog.values()[1] == '-1'

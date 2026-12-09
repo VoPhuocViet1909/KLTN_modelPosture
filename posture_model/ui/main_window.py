@@ -11,6 +11,30 @@ from ui.tokens import color
 from ui.widgets import Banner, ConnectionDot, PlumbLine, StateBadge, tabular
 
 
+BAD_STATES = {"BAD", "CANH BAO"}
+POSTURE_GUIDANCE = {
+    "FORWARD_HEAD": ("Đầu đang đưa ra trước", "Thu nhẹ cằm, đưa đầu về trên vai."),
+    "SLOUCH": ("Đang gù lưng", "Duỗi nhẹ lưng và để vai thả lỏng."),
+    "LEAN_FORWARD": ("Đang cúi người về trước", "Đưa thân người về thẳng trên hông."),
+    "LEAN_BACKWARD": ("Đang ngả người ra sau", "Đưa thân người nhẹ về phía trước, về thẳng trên hông."),
+    "NECK_EXTENSION": ("Đang ngửa cổ", "Hạ nhẹ cằm và nhìn thẳng về màn hình."),
+}
+
+
+def posture_issues(state):
+    issues = []
+    bad_neck = state.get("neck") in BAD_STATES
+    if bad_neck or state.get("postureClass") in POSTURE_GUIDANCE:
+        issues.append(POSTURE_GUIDANCE.get(
+            state.get("postureClass"), ("Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")))
+    if not state.get("frontSkipped"):
+        if state.get("tilt") in BAD_STATES:
+            issues.append(("Vai đang lệch hoặc nhô lên", "Thả lỏng vai và giữ hai vai ngang nhau."))
+        if state.get("distance") in BAD_STATES:
+            issues.append(("Đang ngồi quá gần màn hình", "Lùi ghế ra xa màn hình."))
+    return issues or [("Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")]
+
+
 def fmt_duration(sec):
     sec = int(max(sec, 0))
     h, rem = divmod(sec, 3600)
@@ -69,7 +93,6 @@ class MainWindow(QMainWindow):
         outer.setSpacing(12)
 
         self.banner = Banner()
-        outer.addWidget(self.banner)
 
         panel = QFrame()
         panel.setObjectName("panel")
@@ -89,10 +112,10 @@ class MainWindow(QMainWindow):
         self.badge = StateBadge()
         pl.addWidget(self.badge)
         self.hint = QLabel("")
-        self.hint.setObjectName("note")
+        self.hint.setTextFormat(Qt.PlainText)
+        self.hint.setAccessibleName("Điều cần chỉnh")
         self.hint.setAlignment(Qt.AlignCenter)
         self.hint.setWordWrap(True)
-        self.hint.setMinimumHeight(34)
         pl.addWidget(self.hint)
         self.btn_recal = QPushButton("Hiệu chỉnh lại")
         self.btn_recal.setObjectName("link")
@@ -121,9 +144,14 @@ class MainWindow(QMainWindow):
         stats.setColumnStretch(0, 5)
         stats.setColumnStretch(1, 4)
         pl.addLayout(stats)
+        self.front_note = QLabel()
+        self.front_note.setObjectName("note")
+        self.front_note.setWordWrap(True)
+        pl.addWidget(self.front_note)
         self.panel_stack.addWidget(run_page)           # 0: đang theo dõi
         self.panel_stack.addWidget(self.calib_view)    # 1: hiệu chỉnh
         outer.addWidget(panel, 1)
+        outer.addWidget(self.banner)
 
         bottom = QHBoxLayout()
         left = QVBoxLayout()
@@ -274,6 +302,12 @@ class MainWindow(QMainWindow):
         if calibrating:
             self.calib_view.update_view(s.get("calib"), s.get("calibLeft", 0), self._calib_seconds(s))
         skipped = bool(s.get("frontSkipped"))
+        self.front_note.setText("Camera trước đã bỏ qua. Chưa đo lệch vai và khoảng cách." if skipped else "")
+        self.front_note.setVisible(skipped)
+        notice_status = {"NECK_TRUNK": "neck", "SHOULDER_TILT": "tilt", "TOO_CLOSE": "distance"}
+        notice_metric = notice_status.get(getattr(self, "_notice_type", None))
+        if notice_metric and (st != "BAD" or s.get(notice_metric) not in BAD_STATES):
+            self.banner.hide()
         if st == "AWAY":
             self.hint.setText("Không thấy bạn trước camera.")
         elif st == "OFFLINE":
@@ -282,12 +316,10 @@ class MainWindow(QMainWindow):
             self.hint.setText('Đang chờ đủ mẫu hợp lệ. Giữ người trong khung camera và kiểm tra góc nhìn.')
         elif st == 'CAMERA_LOST':
             self.hint.setText('Kiểm tra camera rồi chọn Kết nối lại / chọn camera.')
-        elif skipped:
-            self.hint.setText("Đang chạy không đo lệch vai và khoảng cách (đã bỏ qua camera laptop).")
-        elif st == "BAD" and s.get("postureLabel"):
-            self.hint.setText(f"Tư thế: {s['postureLabel']}.")      # tên lớp tư thế của model v4 (None với model cũ)
+        elif st == "BAD":
+            self.hint.setText("\n\n".join(f"{title}\n{tip}" for title, tip in posture_issues(s)))
         else:
-            self.hint.setText("")
+            self.hint.clear()
         self.btn_recal.setVisible(st in ("GOOD", "BAD", "AWAY", "UNKNOWN"))
         self.sit.setText(fmt_duration(s.get("sittingSec", 0)) if st not in ("OFFLINE",) else "00:00")
         d = s.get("distanceCm")
@@ -307,4 +339,5 @@ class MainWindow(QMainWindow):
             self.config_status.setText(self.config_status.text() + '\n' + info['workspaceStatus'])
 
     def show_notice(self, alert_type, title, body):
+        self._notice_type = alert_type
         self.banner.show_alert(alert_type, title, body)
