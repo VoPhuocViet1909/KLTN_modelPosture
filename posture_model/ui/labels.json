@@ -73,6 +73,9 @@
   "iot": {
     "title": "Thiết bị IoT",
     "note": "Gửi cảnh báo xuống thiết bị ESP32-S3 (loa, màn hình) trong cùng mạng WiFi. Thiết bị tắt thì ứng dụng vẫn chạy bình thường.",
+    "help_show": "Hướng dẫn ESP32",
+    "help_hide": "Ẩn hướng dẫn ESP32",
+    "help_steps": "1. Bật ESP32 và dùng máy tính trên cùng mạng Wi-Fi.\n\n2. Bật gửi cảnh báo. Nếu màn hình ESP32 hiện địa chỉ đầy đủ, nhập địa chỉ đó vào ô Địa chỉ thiết bị. Nếu màn hình chỉ hiện số cổng, giữ IP trong ô và thay số cổng sau IP. Ví dụ cổng mới là 8081 thì đổi http://192.168.1.20:8080 thành http://192.168.1.20:8081. Nếu ô chưa có cổng, thêm :8081 sau IP trong ví dụ này.\n\n3. Bấm Thử. Khi ESP32 phát âm thử, bấm Lưu cài đặt.",
     "enable": "Gửi cảnh báo xuống thiết bị IoT",
     "url": "Địa chỉ thiết bị",
     "key": "Khóa thiết bị",

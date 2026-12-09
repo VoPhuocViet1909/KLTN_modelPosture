@@ -133,6 +133,21 @@ class SettingsDialog(QDialog):
         heading = QLabel(t["title"])
         heading.setObjectName("sectionTitle")
         lay.addWidget(heading)
+        self.iot_help_button = QPushButton(t["help_show"])
+        self.iot_help_button.setCheckable(True)
+        self.iot_help_button.setMinimumHeight(44)
+        lay.addWidget(self.iot_help_button, 0, Qt.AlignLeft)
+        self.iot_help = QLabel(t["help_steps"])
+        self.iot_help.setTextFormat(Qt.PlainText)
+        self.iot_help.setWordWrap(True)
+        self.iot_help.hide()
+        lay.addWidget(self.iot_help)
+
+        def toggle_help(visible):
+            self.iot_help.setVisible(visible)
+            self.iot_help_button.setText(t["help_hide"] if visible else t["help_show"])
+
+        self.iot_help_button.toggled.connect(toggle_help)
         note = QLabel(t["note"])
         note.setObjectName("note")
         note.setWordWrap(True)

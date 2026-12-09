@@ -171,7 +171,7 @@ vẫn ở `AlertTracker`/`Reminders`; thiết bị chỉ hiển thị và phát 
 header `X-Device-Key`) là cố định, xem `TaiLieu/KeHoach_IoT_ThongBao.md` mục 2. Chỉ dùng thư viện chuẩn (`urllib`, `threading`, `queue`).
 
 **Cấu hình.** File riêng `posture_model/iot_config.json` (chỉ ở máy, **không commit** vì có khóa; mẫu: `iot_config.example.json`). Không nằm trong
-`app_config.json` nên không đổi `config.schema.json`. Sửa tay hoặc trong màn Thiết lập (mục "Thiết bị IoT"), có hiệu lực ngay, không cần khởi động lại.
+`app_config.json` nên không đổi `config.schema.json`. Sửa tay hoặc lưu tại **Cài đặt → IoT**. Thay đổi qua giao diện có hiệu lực ngay.
 
 | Khóa | Mặc định | Ý nghĩa |
 | --- | --- | --- |
@@ -202,8 +202,14 @@ trạng thái chuyển xám, không có hộp thoại lỗi. Mỗi request ghi m
 **Tắt bíp trên máy.** Khi `iot.connected` (đã `GET /ping` được) và `mute_pc_beep`, `Notifier.__call__` (CLI) và `AppController._on_notice` (Qt)
 không bíp nữa; banner, toast, hộp thoại giữ nguyên.
 
-**Giao diện.** Màn Thiết lập có mục "Thiết bị IoT": công tắc bật, địa chỉ, khóa (ẩn ký tự), công tắc tắt bíp, nút **Thử** (`GET /alert?type=TEST`, kêu cả khi
+**Giao diện.** Tab **IoT** có công tắc bật, địa chỉ, khóa (ẩn ký tự), công tắc tắt bíp, nút **Thử** (`GET /alert?type=TEST`, kêu cả khi
 thiết bị đang tắt tiếng) và chấm trạng thái kèm "v1.1.1 · -55 dBm". CLI (`realtime_app.py`) tạo `IotNotifier` khi `iot_config.enabled`.
+
+### Khi cổng trên màn hình ESP32 thay đổi
+
+1. Bật ESP32 và dùng máy tính trên cùng mạng Wi-Fi. Đọc số cổng mới trên màn hình ESP32.
+2. Trong Desktop, mở **Cài đặt → IoT → Hướng dẫn ESP32**. Bật gửi cảnh báo. Nếu màn hình ESP32 hiện địa chỉ đầy đủ, nhập địa chỉ đó vào ô **Địa chỉ thiết bị**. Nếu màn hình chỉ hiện số cổng, giữ IP hiện tại và thay số cổng sau IP. Ví dụ cổng mới là `8081`, đổi `http://192.168.1.20:8080` thành `http://192.168.1.20:8081`. Nếu địa chỉ hiện tại chỉ có IP, thêm cổng sau IP.
+3. Bấm **Thử**. Khi ESP32 phát âm thử, bấm **Lưu cài đặt**.
 
 ## Kiểm thử
 

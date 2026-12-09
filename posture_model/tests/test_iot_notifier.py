@@ -484,6 +484,23 @@ def _pump(pred, timeout=5.0):
     return pred()
 
 
+def test_setup_dialog_can_show_esp32_help_when_iot_is_disabled(tmp_path, monkeypatch):
+    d = _dialog(tmp_path, monkeypatch)
+    d.tabs.setCurrentIndex(next(index for index in range(d.tabs.count()) if d.tabs.tabText(index) == "IoT"))
+    d.show()
+    assert d.iot_help_button.isVisible()
+    assert not d.iot_help.isVisible()
+    d.iot_help_button.click()
+    assert d.iot_help.isVisible()
+    assert "màn hình ESP32" in d.iot_help.text()
+    assert "http://192.168.1.20:8081" in d.iot_help.text()
+    assert "Địa chỉ thiết bị" in d.iot_help.text()
+    assert not d.iot_enabled.isChecked()
+    d.iot_help_button.click()
+    assert not d.iot_help.isVisible()
+    d.close()
+
+
 def test_setup_dialog_saves_iot_config_and_applies_live(tmp_path, monkeypatch):
     dev = FakeDevice()
     iot = IotNotifier(dict(enabled=False), latency_path=None)
