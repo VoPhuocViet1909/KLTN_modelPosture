@@ -147,6 +147,29 @@ def test_eventlog_schema_and_config_reload():
     assert cfg.reload() == set() and cfg["shoulder_tilt_on"] == 3.5
 
 
+def test_independent_local_reminder_numbers():
+    neck = AlertTracker("NECK_TRUNK")
+    shoulder = AlertTracker("SHOULDER_TILT")
+    for t in range(726):
+        neck.update(True, t, "SLOUCH")
+        shoulder.update(250 <= t < 260, t)
+        if t == 255:
+            assert (neck.reminder_number, shoulder.reminder_number) == (2, 1)
+        if t == 263:
+            assert (neck.reminder_number, shoulder.reminder_number) == (2, 0)
+    assert neck.consistent_class == "SLOUCH"
+    assert neck.reminder_number == 4 and neck.level == 3
+    neck.update(True, 726, "LEAN_FORWARD")
+    neck.update(True, 727, "SLOUCH")
+    assert neck.consistent_class is None
+    neck.update(False, 728)
+    neck.update(False, 731)
+    assert neck.reminder_number == 0
+    neck.update(True, 732, "SLOUCH")
+    neck.update(True, 737, "SLOUCH")
+    assert neck.consistent_class == "SLOUCH" and neck.reminder_number == 1
+
+
 if __name__ == "__main__":
     fns = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for fn in fns:

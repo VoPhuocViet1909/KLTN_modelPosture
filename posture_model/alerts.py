@@ -44,6 +44,8 @@ class AlertTracker:
         self.last_notify = None
         self.last_start_notify = -1e9
         self.level = 0
+        self.reminder_number = 0
+        self.consistent_class = None
         self.count = 0                 # số đợt cảnh báo trong phiên
 
     # ------------------------------------------------------------------
@@ -62,9 +64,13 @@ class AlertTracker:
         e.update(extra)
         return e
 
-    def update(self, bad, now):
+    def update(self, bad, now, posture_class=None):
         """Trả về danh sách sự kiện (thường rỗng)."""
         events = []
+        if bad is True and self.bad_since is None and not self.alerting:
+            self.consistent_class = posture_class
+        elif self.consistent_class != posture_class:
+            self.consistent_class = None
         if bad is True:
             self.good_since = None
             if self.bad_since is None:
@@ -72,6 +78,7 @@ class AlertTracker:
             if not self.alerting:
                 if now - self.bad_since >= self.alert_sec:
                     self.status, self.level, self.alert_started = "CANH BAO", 1, self.bad_since
+                    self.reminder_number = 1
                     self.count += 1
                     notify = now - self.last_start_notify >= self.cooldown_sec
                     if notify:
@@ -81,6 +88,7 @@ class AlertTracker:
                 else:
                     self.status = "BAD"
             elif self.repeat_sec and now - self.last_notify >= self.repeat_sec:
+                self.reminder_number += 1
                 self.level = min(self.level + 1, self.max_level)
                 self.last_notify = now
                 events.append(self._ev("ALERT_REPEATED", now, startedAt=self.alert_started,
@@ -106,6 +114,8 @@ class AlertTracker:
         e = self._ev("ALERT_RESOLVED", now, startedAt=self.alert_started, endedAt=end,
                      durationSec=round(end - self.alert_started, 1), reason=reason, notify=False)
         self.alert_started, self.level, self.last_notify = None, 0, None
+        self.reminder_number = 0
+        self.consistent_class = None
         return e
 
     def reset(self, now=None, reason="RESET"):
@@ -115,6 +125,8 @@ class AlertTracker:
             events.append(self._resolved(now, end=now, reason=reason))
         self.status, self.bad_since, self.good_since = "...", None, None
         self.alert_started, self.level, self.last_notify = None, 0, None
+        self.reminder_number = 0
+        self.consistent_class = None
         return events
 
 
