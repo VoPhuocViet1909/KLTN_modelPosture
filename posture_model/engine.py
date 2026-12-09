@@ -245,11 +245,11 @@ class PostureEngine:
         """Bỏ qua camera laptop: chạy không đo lệch vai và khoảng cách (khi camera laptop không thấy đủ hai vai)."""
         self._skip_front.set()
 
-    def request_stream(self, camera, ffmpeg=None, organization=False):
+    def request_stream(self, camera, ffmpeg=None, organization=False, rtsp_base=None):
         """Chỉ lệnh từ người dùng; vòng lặp camera sở hữu vòng đời publisher."""
         if camera not in (None, "side", "front", "both"):
             raise ValueError("Camera không hợp lệ.")
-        self._stream_requests.put((camera, ffmpeg or self.o.ffmpeg, organization))
+        self._stream_requests.put((camera, ffmpeg or self.o.ffmpeg, organization, rtsp_base or self.o.stream_rtsp_base))
 
     def _update_stream(self):
         request = None
@@ -257,7 +257,7 @@ class PostureEngine:
             request = self._stream_requests.get_nowait()
         if request is None:
             return
-        camera, ffmpeg, organization = request
+        camera, ffmpeg, organization, rtsp_base = request
         for publisher in self.streams.values():
             publisher.stop(wait=False)
         self.streams.clear()
@@ -284,7 +284,7 @@ class PostureEngine:
         scope = {"organization": True} if organization else {}
         try:
             for angle in cameras:
-                publisher = LivePublisher(credentials, self.elog.device_id, angle, self.o.stream_rtsp_base,
+                publisher = LivePublisher(credentials, self.elog.device_id, angle, rtsp_base,
                                           ffmpeg, auth=self.auth, **scope)
                 self.streams[angle] = publisher
                 publisher.start()
@@ -604,7 +604,7 @@ class PostureEngine:
         return dict(stage="failed" if cal_fail else "measuring", checks=checks,
                     reasons=list(cal_fail["reasons"]) if cal_fail else [],
                     retryLeft=max(cal_fail["until"] - now, 0.0) if cal_fail else 0.0,
-                    frontAvailable=front_available, frontSkipped=self._front_off, seconds=self.cfg["calib_sec"])
+                    frontAvailable=front_available, frontSkipped=not front_available or self._front_off, seconds=self.cfg["calib_sec"])
 
     # ---------------------------------------------------------------- chạy
     def run(self):
@@ -963,7 +963,7 @@ class PostureEngine:
                     distance=tr_dist.status if ed is not None else "...", pBad=snap.get("pBad"),
                     postureClass=pcls, postureLabel=posture_class.class_label_vi(pcls),
                     postureProbs=snap.get("postureProbs") if pcls else None,
-                    frontSkipped=self._front_off, stream=self.stream_info(),
+                    frontSkipped=cap_f is None or self._front_off, stream=self.stream_info(),
                     calib=self._calib_payload(progress, cal_fail, now, cap_f is not None) if calibrating else None)
                 self.listener.on_state(payload)
                 self._observe(st)

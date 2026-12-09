@@ -1,141 +1,184 @@
-"""Runnable without camera/network: python posture_model/tests/test_setup.py."""
+"""Run with Python to exercise the camera wizard and controller without physical devices."""
 import os
+from pathlib import Path
 import sys
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QTimer
+from PySide6.QtCore import QSettings
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
-import iot_config
-import ui.setup_view as setup
+
+from alerts import machine_device_id
+from engine import EngineOptions
+import ui.camera_setup as camera_setup
+from ui.controller import AppController
+from ui.setup_view import validate_server
+from ui.theme import apply_theme
+
+
+def wait_for(check, iterations=250):
+    for _ in range(iterations):
+        if check():
+            return
+        QTest.qWait(20)
+    raise AssertionError("Timed out waiting for Qt")
 
 
 def main():
     app = QApplication.instance() or QApplication([])
-    assert setup.validate("1", "0", "http://127.0.0.1:8080/") == ("1", "0", "http://127.0.0.1:8080")
-    assert setup.validate("0", "-1", "https://example.org")[1] == "-1"
-    for values in [("0", "00", "http://host"), ("x", "0", "http://host"),
-                   ("0", "-2", "http://host"), ("100", "0", "http://host"),
-                   ("1", "0", "http://host:bad"), ("1", "0", "file:///secret"),
-                   ("1", "0", "http://user:pass@host"), ("1", "0", "http://host/api")]:
-        try:
-            setup.validate(*values)
-            raise AssertionError(values)
-        except ValueError:
-            pass
+    apply_theme(app)
     opened = []
+    unavailable = {0, 9}
 
     class Capture:
         def __init__(self, index):
             self.index = index
             self.closed = False
             opened.append(self)
-        def isOpened(self): return True
-        def read(self): return self.index != 9, np.zeros((24, 32, 3), dtype=np.uint8)
-        def release(self): self.closed = True
 
-    assert len(setup.snapshots("1", "0", Capture)) == 2
-    assert setup.snapshots("0", "-1", Capture)[1] is None
-    try:
-        setup.snapshots("9", "0", Capture)
-        raise AssertionError("Missing error")
-    except ValueError:
-        pass
-    assert all(c.closed for c in opened)
+        def isOpened(self):
+            return True
+
+        def read(self):
+            return self.index not in unavailable, np.full((48, 64, 3), 60, np.uint8)
+
+        def release(self):
+            self.closed = True
+
+    def snapshot(index):
+        return capture_snapshot(index, Capture)
+
+    capture_snapshot = camera_setup.snapshot
+    assert validate_server("http://127.0.0.1:8080/") == "http://127.0.0.1:8080"
+    assert validate_server("") == ""
+    for bad in ("http://host:bad", "file:///secret", "http://user:pass@host", "http://host/api"):
+        try:
+            validate_server(bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+
     with tempfile.TemporaryDirectory() as tmp:
-        setup.preferences = lambda: QSettings(os.path.join(tmp, "settings.ini"), QSettings.IniFormat)
-        iot_config.PATH = os.path.join(tmp, "iot_config.json")      # không ghi đè cấu hình IoT thật
-        dialog = setup.SetupDialog("1", "0", "http://localhost:8080")
-        dialog.side.setCurrentText("0")
-        dialog.save()
-        assert dialog.result_values is None
-        dialog.front.setCurrentText("-1")
-        dialog.save()
-        assert dialog.result_values == ("0", "-1", "http://localhost:8080")
-        assert setup.preferences().value("side") == "0"
-        assert setup.preferences().value("configured", type=bool)
-        saved_dialog = dialog
-        dialog = setup.SetupDialog("0", "-1", "http://localhost:8080", server_editable=False)
-        original = setup.snapshots
-        setup.snapshots = lambda a, b: original(a, b, Capture)
-        dialog.preview()
-        dialog.reject()
-        assert dialog.task is not None
-        def finish():
-            if dialog.task.isRunning():
-                QTimer.singleShot(10, finish)
-                return
-            app.quit()
-        QTimer.singleShot(10, finish)
-        QTimer.singleShot(5000, app.quit)
-        app.exec()
-        assert not dialog.task.isRunning()
-        assert dialog.task.wait(5000)
-        app.processEvents()
-        assert not dialog.images[0].pixmap().isNull()
-        assert dialog.images[1].text() == "Camera trước đã tắt"
-        assert not dialog.server.isEnabled()
-        assert dialog.check.isEnabled()
-        dialog.reject()
-        from engine import EngineOptions
-        from ui.controller import AppController
+        settings = QSettings(str(Path(tmp) / "prefs.ini"), QSettings.IniFormat)
+        with patch.object(camera_setup, "preferences", return_value=settings), patch.object(camera_setup, "snapshot", snapshot):
+            dialog = camera_setup.CameraSetupDialog("0", "-1")
+            dialog.show()
+            dialog.next.click()
+            dialog.reject()
+            assert dialog.isVisible(), "The preview worker still owns the capture"
+            wait_for(lambda: dialog.task is None)
+            assert "Chưa lấy được hình từ camera hông" in dialog.error.text()
+            assert dialog.check.text() == "Thử lại"
+            assert dialog.back.text() == "Chọn camera khác"
+            assert not dialog.next.isEnabled()
+            assert not settings.contains("configured")
+
+            # Retry the selected device after it is available again.
+            unavailable.remove(0)
+            dialog.check.click()
+            wait_for(lambda: dialog.next.isEnabled())
+            assert dialog.image.images
+            side_image = dialog.image.images[0]
+            dialog.next.click()
+            assert dialog.skip.isVisible() and camera_setup.SKIP_FRONT in dialog.skip_note.text()
+            before_duplicate = len(opened)
+            dialog.front.setCurrentText("00")
+            dialog.check.click()
+            assert "đang dùng làm camera hông" in dialog.error.text()
+            assert len(opened) == before_duplicate
+            dialog.front.setCurrentText("9")
+            dialog.check.click()
+            wait_for(lambda: dialog.task is None)
+            assert "Chưa lấy được hình từ camera trước" in dialog.error.text()
+            dialog.back.click()
+            assert dialog.image.images == [side_image]
+            dialog.next.click()
+            dialog.skip.click()
+            assert dialog.result_values == ("0", "-1")
+            assert settings.value("configured", type=bool)
+            assert settings.value("front") == "-1"
+            assert not settings.contains("server"), "Camera setup can complete offline"
+
+            dual = camera_setup.CameraSetupDialog("0", "1")
+            dual.show()
+            dual.next.click()
+            wait_for(lambda: dual.next.isEnabled())
+            dual.next.click()
+            dual.check.click()
+            wait_for(lambda: dual.next.isEnabled())
+            assert dual.image.images
+            dual.next.click()
+            assert dual.result_values == ("0", "1") and settings.value("front") == "1"
+            assert all(c.closed for c in opened)
+
         ctl = AppController(app, EngineOptions(), store=None)
         restarted = []
         ctl._on_local = lambda: restarted.append("local")
+        with patch.object(ctl.tray, "show"):
+            ctl.start(local_by_default=True)
+        assert restarted == ["local"]
         ctl.mode = "local"
+
         class AcceptedSetup:
             Accepted = 1
-            result_values = ("3", "-1", "http://localhost:8080")
-            def __init__(self, *args, **kwargs):
-                assert kwargs["server_editable"] is True
-            def exec(self): return self.Accepted
-        setup.SetupDialog = AcceptedSetup
-        ctl.configure_devices()
-        assert (ctl.opts.side, ctl.opts.front) == ("3", "-1")
-        assert restarted == ["local"] and not ctl._leaving
-        assert ctl.window.btn_setup.isEnabled()
+            result_values = ("3", "-1")
+            checked_cameras = ("3", "-1", "2026-12-10T00:00:00Z")
+
+            def __init__(self, *args):
+                pass
+
+            def exec(self):
+                return self.Accepted
+
+            def deleteLater(self):
+                pass
+
         class CancelledSetup(AcceptedSetup):
-            def exec(self): return 0
-        setup.SetupDialog = CancelledSetup
-        ctl.configure_devices()
-        assert restarted == ["local", "local"]
+            def exec(self):
+                return 0
+
+        with patch.object(camera_setup, "CameraSetupDialog", AcceptedSetup):
+            ctl.configure_devices()
+        assert (ctl.opts.side, ctl.opts.front) == ("3", "-1")
+        assert restarted == ["local", "local"] and not ctl._leaving and ctl.window.btn_setup.isEnabled()
+        with patch.object(camera_setup, "CameraSetupDialog", CancelledSetup):
+            ctl.configure_devices()
         assert ctl.opts.side == "3"
-        # Lỗi không bị finished ghi đè; phục hồi dùng lại phiên, khóa địa chỉ máy chủ.
+        ctl.window.show_status()
         ctl._on_error("Mất hình camera trước.")
         ctl._on_finished("camera_lost", {})
+        assert ctl.window.btn_retry.isVisible()
         assert "Mất hình camera trước" in ctl.window.hint.text()
-        assert "Kết nối lại" in ctl.window.btn_setup.text()
-        assert not ctl.camera.isVisible()
-        auth = SimpleNamespace(base_url='http://localhost:8080', user_id='setup-test-owner')
+        ctl.window.btn_retry.click()
+        assert restarted == ["local"] * 4
+
+        auth = SimpleNamespace(base_url="http://localhost:8080", user_id="setup-test-owner")
         from workspace_profiles import WorkspaceProfiles
-        profile_store = WorkspaceProfiles(os.path.join(tmp, 'workspace-profiles.db'))
-        ctl._workspace_profiles = lambda: profile_store
+        profiles = WorkspaceProfiles(str(Path(tmp) / "profiles.db"))
+        ctl._workspace_profiles = lambda: profiles
         ctl.auth, ctl.remember, ctl.mode = auth, True, "session"
         ctl._start_session = lambda a, r: restarted.append((a, r))
-        class SessionSetup(AcceptedSetup):
-            def __init__(self, *args, **kwargs):
-                assert kwargs["server_editable"] is False
-        setup.SetupDialog = SessionSetup
-        ctl.configure_devices()
+        with patch.object(camera_setup, "CameraSetupDialog", AcceptedSetup):
+            ctl.configure_devices()
         assert restarted[-1] == (auth, True) and ctl.auth is auth
-        # Không để lỗi cũ đổi màn hình khi đang đăng xuất/đổi camera.
+        assert profiles.cameras(auth, machine_device_id(), None)["side"] == "3"
         ctl._leaving = True
         previous = ctl.window.hint.text()
         ctl._on_error("Lỗi cũ")
         assert ctl.window.hint.text() == previous
         ctl.app.aboutToQuit.disconnect(ctl._shutdown)
         ctl._shutdown()
-        # Destroy Qt objects while QApplication is alive, before Python teardown.
-        for widget in (saved_dialog, dialog, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu):
+        for widget in (dialog, dual, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu):
             widget.deleteLater()
         ctl.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     app.shutdown()
-    print("PASS: validation, release on failure, optional front, persistence, async preview")
+    print("PASS: side-only, dual, duplicate, preview failure and retry, retained selections, offline start and reconnect")
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         settings = QSettings(str(Path(directory) / 'settings.ini'), QSettings.IniFormat)
         with patch.object(setup, 'preferences', return_value=settings), patch.object(iot_config, 'PATH', str(Path(directory) / 'iot.json')):
-            dialog = setup.SetupDialog('1', '-1', 'http://localhost:8080')
+            dialog = setup.SettingsDialog('http://localhost:8080')
             assert dialog.media_rtsp.text() == 'rtsp://127.0.0.1:8554'
             dialog.media_rtsp.setText('rtsp://192.168.1.20:8554/')
             if len(sys.argv) > 1:
@@ -42,13 +42,13 @@ def main():
                 app.processEvents()
                 assert dialog.grab().save(str(output / 'desktop-media-settings.png'))
             dialog.save()
-            assert dialog.result_values == ('1', '-1', 'http://localhost:8080')
+            assert dialog.server_value == 'http://localhost:8080'
             assert setup.media_rtsp_base(settings, 'http://localhost:8080/') == 'rtsp://192.168.1.20:8554'
             assert setup.media_rtsp_base(settings, 'http://other:8080') == 'rtsp://127.0.0.1:8554'
-            another = setup.SetupDialog('1', '-1', 'http://localhost:8080')
+            another = setup.SettingsDialog('http://localhost:8080')
             another.media_rtsp.setText('rtsp://host?token=secret')
             another.save()
-            assert another.result_values is None and another.error.text()
+            assert another.server_value is None and another.error.text()
             assert settings.value('media_rtsp_base') == 'rtsp://192.168.1.20:8554'
             another.server.setText('http://other:8080')
             another.server.textEdited.emit('http://other:8080')
@@ -68,9 +68,11 @@ def main():
                 from PySide6.QtWidgets import QScrollArea
                 window.show_status()
                 window.show()
-                window.findChild(QScrollArea).ensureWidgetVisible(window.stream_device)
+                share_dialog = setup.SettingsDialog('http://localhost:8080', window, share=window.share)
+                share_dialog.tabs.setCurrentIndex(1)
+                share_dialog.show()
                 app.processEvents()
-                assert window.grab().save(str(output / 'desktop-media-device.png'))
+                assert share_dialog.grab().save(str(output / 'desktop-media-device.png'))
             window.set_stream({}, False)
             assert window.stream_device.text() == ''
             for widget in (dialog, another, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu, window):

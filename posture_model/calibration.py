@@ -190,9 +190,8 @@ def evaluate(cal, cfg, front_enabled=False, ed=None, width_px=640, final=True):
             if both >= MIN_FRAMES and r >= th["calib_front_ratio"]:
                 good("shoulders", r, d_sh)
             elif final or n_f >= 2 * WARMUP_SAMPLES:
-                fail("shoulders", f"Camera laptop không thấy đủ hai vai ({r * 100:.0f}% số khung, cần ≥ "
-                     f"{th['calib_front_ratio'] * 100:.0f}%). Ngồi lùi ra hoặc chỉnh góc màn hình; "
-                     "hoặc bấm \"Bỏ qua camera laptop\" để chạy không đo lệch vai.", r, d_sh)
+                fail("shoulders", "Camera trước chưa thấy đủ hai vai. Lùi ghế hoặc chỉnh góc camera "
+                     "để cả hai vai nằm trong khung.", r, d_sh)
         cm = estimate_distance_cm(ed, cal, width_px)
         on = float(cfg["distance_on_cm"])
         if cm is not None:

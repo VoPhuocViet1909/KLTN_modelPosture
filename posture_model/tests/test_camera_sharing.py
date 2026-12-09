@@ -166,7 +166,7 @@ def main():
 
     ctl = AppController(app, EngineOptions(), store=None)
     requested = []
-    ctl.engine = SimpleNamespace(request_stream=lambda *args: requested.append(args))
+    ctl.engine = SimpleNamespace(request_stream=lambda *args, **kwargs: requested.append(args))
     ctl.request_stream("side")
     assert not requested, "Local/login cannot publish"
     ctl.mode = "session"

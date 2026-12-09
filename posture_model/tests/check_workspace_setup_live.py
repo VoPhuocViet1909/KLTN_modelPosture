@@ -13,11 +13,12 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialogButtonBox
+from PySide6.QtWidgets import QApplication
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import engine
 import ui.controller as desktop
+import ui.camera_setup as camera_setup
 import ui.setup_view as setup_view
 from alerts import machine_device_id
 from api_session import ApiSession
@@ -69,8 +70,8 @@ def install_replay(clip, bad_pose):
 
     engine.PoseDetector = Pose
     engine.PostureEngine._open_role = lambda self, source, role: ReplayCamera(clip)
-    snapshots = setup_view.snapshots
-    setup_view.snapshots = lambda side, front: snapshots(side, front, capture=lambda index: ReplayCamera(clip))
+    snapshot = camera_setup.snapshot
+    camera_setup.snapshot = lambda index: snapshot(index, capture=lambda index: ReplayCamera(clip))
 
 
 def main():
@@ -134,28 +135,26 @@ def main():
     controller._command_timer.stop()
     controller._start_session(auth, False)
     target = ('COMPLETE', 'COMPLETE') if args.phase == 'pass' else (
-        ('RECHECK', 'RECHECK') if args.phase == 'change' else ('COMPLETE', 'PENDING'))
+        ('COMPLETE', 'RECHECK') if args.phase == 'change' else ('COMPLETE', 'PENDING'))
 
     def operate_setup_dialog():
         dialog = app.activeModalWidget()
-        if not isinstance(dialog, setup_view.SetupDialog):
+        if not isinstance(dialog, camera_setup.CameraSetupDialog):
             QTimer.singleShot(30, operate_setup_dialog)
             return
         QTimer.singleShot(20000, dialog.reject)
-        save = dialog.buttons.button(QDialogButtonBox.Save)
         if args.phase == 'change':
             dialog.side.setCurrentText('1')
-            save.click()  # Confirm a new camera choice before making another check.
-            return
-        dialog.check.click()
+        dialog.next.click()
 
-        def save_checked():
-            if dialog.checked_cameras and save.isEnabled():
-                save.click()
+        def confirm_image():
+            if dialog.next.isEnabled():
+                dialog.next.click()
+                dialog.skip.click()
             elif dialog.isVisible():
-                QTimer.singleShot(30, save_checked)
+                QTimer.singleShot(30, confirm_image)
 
-        QTimer.singleShot(30, save_checked)
+        QTimer.singleShot(30, confirm_image)
 
     def reached():
         events = [json.loads(line)['eventType'] for line in logfile.read_text().splitlines()] if logfile.exists() else []

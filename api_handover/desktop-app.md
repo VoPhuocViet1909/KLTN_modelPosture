@@ -138,10 +138,10 @@ của đúng phiên. Baseline thô lấy từ hai nguồn có thật:
   `[KHÔNG ĐẠT] Cổ thẳng: đầu +45.0° so với phương thẳng đứng (cho phép +0° … +30°; + = đầu ra trước vai); cổ so với thân +45.0° (chỉ để tham khảo)`.
 - Engine: `on_state` có thêm `calib` (`stage` = `measuring`/`failed`, `checks`, `reasons`, `retryLeft`, `frontAvailable`, `frontSkipped`)
   và `frontSkipped`; `engine.request_skip_front()` bỏ qua cam laptop (không đo lệch vai và khoảng cách; `request_recalibrate()` bật lại).
-- Giao diện (`ui/calibration_view.py`): hướng dẫn "Ngồi thẳng lưng, mắt nhìn màn hình, đặt tay lên đùi hoặc bàn, không gõ phím trong 10 giây",
-  danh sách kiểm tra cập nhật nửa giây một lần (✓ đạt / ✗ chưa đạt / vòng đứt nét = đang kiểm tra; luôn có icon + chữ), khi không đạt hiện lý do cụ thể
-  + "Làm lại sau N giây", nút **Hiệu chỉnh lại** (cũng ở menu khay) và **Bỏ qua camera laptop** (chỉ hiện khi cam laptop mở); đã bỏ qua thì cửa sổ chính ghi rõ
-  "Đang chạy không đo lệch vai và khoảng cách".
+- Giao diện (`ui/calibration_view.py`) hiển thị hình camera và danh sách kiểm tra trong lúc đo. Khi chưa đạt,
+  đọc lý do bên cạnh đồng hồ rồi ngồi lại cho lượt đo tiếp theo. Nếu camera trước thiếu hai vai, lùi ghế hoặc
+  chỉnh góc camera theo thông báo. Có thể chọn **Bỏ qua camera trước** để tiếp tục với cổ và lưng.
+  Khi đo đạt, ứng dụng tự bắt đầu theo dõi. Tư thế và cách chỉnh nằm trên màn hình chính, trạng thái camera trước ở dòng phụ.
 - Kiểm thử: `python posture_model/tests/test_calibration.py` (16 ca: đạt, ngồi thẳng tựa lưng 10–15° tai trước vai 20° phải đạt, cúi đầu 45° bị bắt, gù lưng, ngả sau/ngửa đầu,
   cử động nhiều, không thấy người, thiếu vai, quá gần, ngưỡng cấu hình, chẩn đoán, engine bắt gù rồi cho đạt, không lưu baseline nếu không bao giờ đạt, bỏ qua cam laptop);
   `python posture_model/ui/calib_e2e.py gu|vai <thư mục>` chụp màn hình qua đường ống Qt đầy đủ.

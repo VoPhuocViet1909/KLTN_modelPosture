@@ -112,21 +112,21 @@ def test_setup_dialog_saves_and_validates():
     setup.preferences = lambda: QSettings(os.path.join(tmp, "s.ini"), QSettings.IniFormat)
     iot_config.PATH = os.path.join(tmp, "iot.json")
     store = ResearchStore(os.path.join(tmp, "r.db"))
-    dlg = setup.SetupDialog("0", "-1", "http://localhost:8080", research_store=store)
+    dlg = setup.SettingsDialog("http://localhost:8080", research_store=store)
     assert not dlg.research_enabled.isChecked()                                   # mặc định tắt
     assert "KHÔNG gửi video" in research.DESCRIPTION
     dlg.research_enabled.setChecked(True)
     dlg.research_code.setText("abc")
     dlg.save()
-    assert dlg.result_values is None and "P" in dlg.error.text() and store.get()["enabled"] is False
+    assert dlg.server_value is None and "P" in dlg.error.text() and store.get()["enabled"] is False
     dlg.research_code.setText("p12")
     dlg.save()
-    assert dlg.result_values is not None and store.get() == dict(enabled=True, code="P12", invite_prob=0.5)
+    assert dlg.server_value is not None and dlg.research_changed and store.get() == dict(enabled=True, code="P12", invite_prob=0.5)
     # chưa đăng nhập: mục bị khóa, lưu vẫn chạy bình thường
-    dlg2 = setup.SetupDialog("0", "-1", "http://localhost:8080", research_store=None)
+    dlg2 = setup.SettingsDialog("http://localhost:8080", research_store=None)
     assert not dlg2.research_enabled.isEnabled()
     dlg2.save()
-    assert dlg2.result_values is not None
+    assert dlg2.server_value is not None and not dlg2.research_changed
 
 
 # ================================================================ B3

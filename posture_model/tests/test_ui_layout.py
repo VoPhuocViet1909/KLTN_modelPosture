@@ -8,7 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PySide6.QtWidgets import QApplication
 from ui.main_window import MainWindow
-from ui.setup_view import SetupDialog
+from ui.camera_setup import CameraSetupDialog
+from ui.setup_view import SettingsDialog
 from ui.theme import apply_theme
 
 
@@ -51,26 +52,26 @@ def main():
     window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
     window.set_state(dict(state="GOOD", frontSkipped=True))
     assert not window.hint.text() and not window.banner.isVisible() and window.front_note.isVisible()
-    dialog = SetupDialog('1', '-1', 'http://localhost:8080')
-    assert dialog.front.currentText() == 'Không dùng camera trước'
-    assert dialog.values()[1] == '-1'
-    dialog.front.setCurrentText('0')
-    assert dialog.values()[1] == '0'
-    dialog.front.setCurrentText('1')
-    try:
-        dialog.values()
-        raise AssertionError('Duplicate camera must be rejected')
-    except ValueError:
-        pass
-    dialog.front.setCurrentText('Không dùng camera trước')
+    dialog = CameraSetupDialog('1', '-1')
     dialog.show()
     app.processEvents()
-    for image in dialog.images:
-        assert image.width() >= 200 and image.height() >= 144
-    assert dialog.rect().contains(dialog.check.mapTo(dialog, dialog.check.rect().center())), 'Preview action must stay visible'
+    assert dialog.side.isVisible() and not dialog.front.isVisible()
+    assert not dialog.check.isVisible()
+    assert dialog.rect().contains(dialog.next.mapTo(dialog, dialog.next.rect().center()))
     if output:
         dialog.grab().save(str(output / 'desktop-setup.png'))
     dialog.reject()
+    settings = SettingsDialog(None, window, share=window.share)
+    settings.show()
+    app.processEvents()
+    assert not settings.server.isVisible()
+    settings.server_enabled.click()
+    assert settings.server.isVisible()
+    settings.tabs.setCurrentIndex(1)
+    assert window.share.isVisible() and not settings.media_rtsp.isVisible()
+    if output:
+        settings.grab().save(str(output / 'desktop-settings.png'))
+    settings.reject()
     for state, label in [('UNKNOWN', 'Chưa đủ dữ liệu'), ('CAMERA_LOST', 'Mất kết nối camera')]:
         window.set_state(dict(state=state))
         app.processEvents()
@@ -83,6 +84,7 @@ def main():
     window.hide()
     # Destroy widgets while QApplication is still alive, before Python teardown.
     dialog.deleteLater()
+    settings.deleteLater()
     window.deleteLater()
     app.shutdown()          # giống app.py: flush DeferredDelete bằng sendPostedEvents làm PySide6 6.12 sập tiến trình (exit 127)
     print('PASS: resizable window, scroll access, state values, human camera choice and duplicate validation')

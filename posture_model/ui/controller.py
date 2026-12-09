@@ -97,7 +97,7 @@ class AppController(QObject):
         apply_theme(app)
         app.setQuitOnLastWindowClosed(False)
         self.cfg, self.model_cfg = load_config(opts.config)
-        if base_url:                                   # --api-base-url: ưu tiên hơn app_config.json (chỉ trong RAM)
+        if base_url is not None:                       # --api-base-url: ưu tiên hơn app_config.json (chỉ trong RAM)
             self.cfg.values["api_base_url"] = base_url
         self.store = make_store() if store == "auto" else store
         self.default_outbox = os.path.join(APP_DIR, "out", "outbox.db")
@@ -109,6 +109,7 @@ class AppController(QObject):
         self._leaving = False
         self._tasks = {}
         self._dialog = None
+        self._settings_dialog = None
         self._engine_error = None
         self._last_state_received = None
         self._state_stale = False
@@ -133,7 +134,7 @@ class AppController(QObject):
         b = self.bridge
         b.state.connect(self._on_state)
         b.sync.connect(self._on_sync)
-        b.frame.connect(self.camera.show_frame)
+        b.frame.connect(self._on_frame)
         b.finished.connect(self._on_finished)
         b.error.connect(self._on_error)
         b.alert.connect(self._remember_progress_episode)
@@ -158,6 +159,8 @@ class AppController(QObject):
         self.window.recalibrateRequested.connect(self.request_recalibrate)
         self.window.skipFrontRequested.connect(self.request_skip_front)
         self.window.setupRequested.connect(self.configure_devices)
+        self.window.settingsRequested.connect(self.open_settings)
+        self.window.retryCameraRequested.connect(self.retry_camera)
         self.window.streamRequested.connect(self.request_stream)
         self.window.login.loginRequested.connect(self._on_login_submit)
         self.window.login.localRequested.connect(self._on_local)
@@ -174,7 +177,7 @@ class AppController(QObject):
         return self.cfg["api_base_url"]
 
     # ---------------------------------------------------------------- khởi động / thoát
-    def start(self):
+    def start(self, local_by_default=False):
         self.tray.show()
         self.window.show()
         self._to_login()
@@ -183,6 +186,9 @@ class AppController(QObject):
             self.window.login.prefill(saved["email"])
             if self.auto_resume and self.base_url:
                 self._begin_resume()
+                return
+        if local_by_default:
+            self._on_local()
 
     def show_window(self):
         self.window.showNormal()
@@ -197,22 +203,17 @@ class AppController(QObject):
         camera_opts = getattr(self.engine, 'o', self.opts)
         auth = self.auth
         workspace_id = self._workspace_selection['workspaceId']
+        self._leaving = True
         self.window.btn_setup.setEnabled(False)
 
         def configure():
-            from ui.setup_view import SetupDialog
+            from ui.camera_setup import CameraSetupDialog
             self.camera.hide()
-            research_store = self._open_research_store() if mode == "session" else None
-            dialog = SetupDialog(camera_opts.side, camera_opts.front, self.base_url, self.window,
-                                 server_editable=mode != "session", iot=self.iot, research_store=research_store)
-            accepted = dialog.exec() == SetupDialog.Accepted
-            if research_store is not None:
-                research_store.close()
-            if accepted:
-                side, front, server = dialog.result_values
+            dialog = CameraSetupDialog(camera_opts.side, camera_opts.front, self.window)
+            if dialog.exec() == CameraSetupDialog.Accepted:
+                side, front = dialog.result_values
                 self.opts = dataclasses.replace(self.opts, side=side, front=front,
                                                 side_video=None, front_video=None)
-                self.cfg.values["api_base_url"] = server
                 if mode == 'session' and auth is not None and self.auth is auth:
                     from alerts import machine_device_id
                     try:
@@ -227,6 +228,7 @@ class AppController(QObject):
                                 setup.confirm(context, 'CAMERA', dialog.checked_cameras[2])
                     except (OSError, ValueError, sqlite3.Error):
                         self.window.hint.setText('Chưa lưu được lựa chọn camera theo vị trí. Kiểm tra quyền ghi trước khi thiết lập lại.')
+            dialog.deleteLater()
             self._leaving = False
             self.window.btn_setup.setEnabled(True)
             if mode == "session":
@@ -237,8 +239,40 @@ class AppController(QObject):
                 self.window.login.set_server(self.base_url)
         self._stop_engine(configure)
 
+    def open_settings(self):
+        if self._leaving or self._settings_dialog is not None or any(t.isRunning() for t in self._tasks):
+            return
+        from ui.setup_view import SettingsDialog
+        store = self._open_research_store() if self.mode == "session" else None
+        auth = self.auth
+        share = self.window.share
+        dialog = SettingsDialog(self.base_url, self.window, server_editable=self.mode != "session",
+                                iot=self.iot, research_store=store, share=share)
+        self._settings_dialog = dialog
+        try:
+            if dialog.exec() == SettingsDialog.Accepted and auth is self.auth:
+                self.cfg.values["api_base_url"] = dialog.server_value
+                self.window.login.set_server(self.base_url)
+                if self.mode == "session" and dialog.research_changed:
+                    self._stop_engine(lambda: self._start_session(auth, self.remember))
+        finally:
+            share.hide()
+            share.setParent(self.window)
+            dialog.deleteLater()
+            self._settings_dialog = None
+            if store is not None:
+                store.close()
+
+    def retry_camera(self):
+        if self._leaving or self.mode == "login":
+            return
+        mode = self.mode
+        self._stop_engine(lambda: self._start_session(self.auth, self.remember) if mode == "session" else self._on_local())
+
     def quit(self):
-        self.app.quit()
+        modal = self.app.activeModalWidget()
+        if modal is None or modal.close():
+            self.app.quit()
 
     def _shutdown(self):
         self._leaving = True
@@ -288,6 +322,8 @@ class AppController(QObject):
     def _to_login(self, error=None, info=None):
         """Về màn đăng nhập. Engine đã dừng. Outbox vẫn giữ trên đĩa."""
         self._clear_notices()
+        if self._settings_dialog is not None:
+            self._settings_dialog.invalidate()
         self._command_stop.set()
         if self._progress_dialog is not None:
             self._progress_dialog.close()
@@ -302,7 +338,6 @@ class AppController(QObject):
         self.engine = self.thread = None
         self._leaving = False
         self._engine_error = None
-        self.window.btn_setup.setText("Thiết lập camera và máy chủ")
         self.cfg.remote = {}                           # bỏ cấu hình máy chủ của tài khoản cũ
         self.window.show_login()
         self.window.set_state(dict(state="OFFLINE"))
@@ -468,14 +503,14 @@ class AppController(QObject):
         self._leaving = False
         self._engine_error = None
         self._last_state_received, self._state_stale = time.monotonic(), False
-        self.window.btn_setup.setText("Thiết lập camera và máy chủ")
         self.engine = PostureEngine(opts, cfg=self.cfg, model_cfg=self.model_cfg, auth=auth, config_sync=config_sync,
                                     notifier=self.notifier, listener=self.bridge, iot=self.iot)
-        self.engine.want_frames = self.camera.isVisible()
+        self.engine.want_frames = True
         self.thread = EngineThread(self.engine)
         self.window.login.reset()
         self.window.show_status()
         self.window.set_state(dict(state="CALIBRATING", calibLeft=self.cfg["calib_sec"]))
+        self.window.calib_view.preview.set_images([])
         self.window.set_stream({}, False)
         self.tray.set_mode(mode)
         self.thread.start()
@@ -536,6 +571,8 @@ class AppController(QObject):
             return
         self._last_state_received, self._state_stale = time.monotonic(), False
         self.window.set_state(s)
+        if self.engine is not None:
+            self.engine.want_frames = s["state"] == "CALIBRATING" or self.camera.isVisible()
         self.window.set_stream(s.get("stream") or {}, self.mode == "session")
         self.tray.set_state(s["state"])
 
@@ -546,9 +583,9 @@ class AppController(QObject):
         if time.monotonic() - self._last_state_received > 3:
             self._state_stale = True
             self._clear_notices()
-            self.window.set_state(dict(state='UNKNOWN'))
-            self.window.hint.setText('Chưa nhận được dữ liệu mới từ camera. Kiểm tra camera hoặc chờ xử lý hoàn tất.')
-            self.tray.set_state('UNKNOWN')
+            self.window.set_state(dict(state="UNKNOWN", cameraRetry=True))
+            self.window.hint.setText("Chưa nhận được hình mới. Kiểm tra camera rồi chọn Thử lại camera.")
+            self.tray.set_state("UNKNOWN")
 
     def _on_sync(self, info):
         if self._leaving or self.mode == "login":
@@ -560,7 +597,7 @@ class AppController(QObject):
     def _on_finished(self, reason, stats):
         self._clear_notices()
         if self.mode != "login" and not self._leaving:
-            self.window.set_state(dict(state='CAMERA_LOST' if reason == 'camera_lost' else 'OFFLINE'))
+            self.window.set_state(dict(state='CAMERA_LOST' if self._engine_error or reason == 'camera_lost' else 'OFFLINE'))
             self.window.set_stream({}, False)
             self.tray.set_state("OFFLINE")
             if self._engine_error:
@@ -571,13 +608,12 @@ class AppController(QObject):
     def _on_error(self, msg):
         if self.mode == "login" or self._leaving:
             return
-        self._engine_error = msg + " Chọn Kết nối lại / chọn camera để kiểm tra hình và tiếp tục."
+        self._engine_error = msg
         self.camera.hide()
         self._clear_notices()
-        self.window.set_state(dict(state="OFFLINE"))
+        self.window.set_state(dict(state="CAMERA_LOST"))
         self.window.set_stream({}, False)
         self.window.hint.setText(self._engine_error)
-        self.window.btn_setup.setText("Kết nối lại / chọn camera")
         self.tray.set_state("OFFLINE")
         if self.tray.isVisible():
             self.tray.showMessage("Posture Monitor", msg, QSystemTrayIcon.Warning, 8000)
@@ -821,10 +857,11 @@ class AppController(QObject):
         if self.mode != "session" or self._leaving or self.engine is None:
             return
         engine = self.engine
-        ffmpeg = None
+        ffmpeg = rtsp_base = None
         if camera:
-            from ui.setup_view import preferences
+            from ui.setup_view import media_rtsp_base, preferences
             settings = preferences()
+            rtsp_base = media_rtsp_base(settings, self.base_url, self.opts.stream_rtsp_base)
             ffmpeg = str(settings.value("ffmpeg", self.opts.ffmpeg))
             if not shutil.which(ffmpeg):
                 ffmpeg, _ = QFileDialog.getOpenFileName(self.window,
@@ -839,12 +876,20 @@ class AppController(QObject):
         if self.engine is not engine or self.mode != "session" or self._leaving:
             return
         organization = bool(camera and self.window.stream_org.isEnabled() and self.window.stream_org.isChecked())
-        engine.request_stream(camera, ffmpeg, organization)
+        engine.request_stream(camera, ffmpeg, organization, rtsp_base=rtsp_base)
         if camera:
             cameras = ("side", "front") if camera == "both" else (camera,)
             self.window.set_stream(dict(states=dict.fromkeys(cameras, "connecting"), organizationSharing=organization,
                 frontAvailable=self.window.stream_camera.model().item(1).isEnabled(),
                 organizationAvailable=bool(getattr(getattr(engine, "auth", None), "org_id", None))), True)
+
+    def _on_frame(self, frame):
+        if self._leaving or self.mode == "login":
+            return
+        if self.camera.isVisible():
+            self.camera.show_frame(frame)
+        if self.window.panel_stack.currentWidget() is self.window.calib_view:
+            self.window.calib_view.show_frame(frame)
 
     def open_camera(self):
         if self.engine is not None:
@@ -854,4 +899,4 @@ class AppController(QObject):
 
     def _camera_closed(self):
         if self.engine is not None:
-            self.engine.want_frames = False
+            self.engine.want_frames = self.window.panel_stack.currentWidget() is self.window.calib_view
