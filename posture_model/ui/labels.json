@@ -75,7 +75,7 @@
     "note": "Gửi cảnh báo xuống thiết bị ESP32-S3 (loa, màn hình) trong cùng mạng WiFi. Thiết bị tắt thì ứng dụng vẫn chạy bình thường.",
     "help_show": "Hướng dẫn ESP32",
     "help_hide": "Ẩn hướng dẫn ESP32",
-    "help_steps": "Cổng COM đổi trên Windows\nKhi cần nạp firmware hoặc đọc log, mở Trình quản lý Thiết bị → Ports (COM & LPT). Rút rồi cắm lại ESP32. Cổng vừa xuất hiện là cổng cần chọn trong Arduino IDE → Tools → Port. Nếu chưa thấy, thử cáp USB có truyền dữ liệu.\n\nĐịa chỉ ESP32 đổi sau khi khởi động lại\nXem IP mới trong danh sách thiết bị của router hoặc trong Serial Monitor nếu firmware có in IP. Kết nối máy tính và ESP32 vào cùng mạng nội bộ. Bật gửi cảnh báo, nhập địa chỉ HTTP của ESP32 vào ô Địa chỉ thiết bị. Nếu firmware dùng cổng HTTP riêng, thêm :cổng sau IP. Bấm Thử rồi Lưu cài đặt. Cổng COM chỉ dùng cho USB. Desktop gửi cảnh báo qua mạng.",
+    "help_steps": "1. Bật ESP32 và dùng máy tính trên cùng mạng Wi-Fi.\n\n2. Bật gửi cảnh báo. Nếu màn hình ESP32 hiện địa chỉ đầy đủ, nhập địa chỉ đó vào ô Địa chỉ thiết bị. Nếu màn hình chỉ hiện số cổng, giữ IP trong ô và thay số cổng sau IP. Ví dụ cổng mới là 8081 thì đổi http://192.168.1.20:8080 thành http://192.168.1.20:8081. Nếu ô chưa có cổng, thêm :8081 sau IP trong ví dụ này.\n\n3. Bấm Thử. Khi ESP32 phát âm thử, bấm Lưu cài đặt.",
     "enable": "Gửi cảnh báo xuống thiết bị IoT",
     "url": "Địa chỉ thiết bị",
     "key": "Khóa thiết bị",

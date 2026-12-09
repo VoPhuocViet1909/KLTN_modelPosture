@@ -205,12 +205,11 @@ không bíp nữa; banner, toast, hộp thoại giữ nguyên.
 **Giao diện.** Tab **IoT** có công tắc bật, địa chỉ, khóa (ẩn ký tự), công tắc tắt bíp, nút **Thử** (`GET /alert?type=TEST`, kêu cả khi
 thiết bị đang tắt tiếng) và chấm trạng thái kèm "v1.1.1 · -55 dBm". CLI (`realtime_app.py`) tạo `IotNotifier` khi `iot_config.enabled`.
 
-### Khi ESP32 khởi động lại
+### Khi cổng trên màn hình ESP32 thay đổi
 
-Trong Desktop, mở **Cài đặt → IoT → Hướng dẫn ESP32**, kể cả khi đang tắt gửi cảnh báo.
-
-1. **Cổng COM đổi.** Khi cần nạp firmware hoặc đọc log trên Windows, mở **Device Manager → Ports (COM & LPT)**. Rút rồi cắm lại ESP32 để nhận ra cổng vừa xuất hiện, rồi chọn cổng đó trong **Arduino IDE → Tools → Port**. Nếu không hiện, thử cáp USB có truyền dữ liệu. Cổng COM chỉ phục vụ kết nối USB. [Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/establish-serial-connection.html) · [Arduino IDE](https://support.arduino.cc/hc/en-us/articles/4406856349970-Select-board-and-port-in-Arduino-IDE) · [Kiểm tra cáp USB](https://support.arduino.cc/hc/en-us/articles/4412955149586-If-your-board-is-not-detected-by-Arduino-IDE)
-2. **Địa chỉ mạng đổi.** Xem IP của ESP32 trong danh sách thiết bị trên router hoặc trong Serial Monitor nếu firmware in IP sau khi kết nối Wi-Fi. Với máy tính và ESP32 trên cùng mạng nội bộ, bật gửi cảnh báo và nhập địa chỉ HTTP vào ô **Địa chỉ thiết bị**, ví dụ `http://192.168.1.20`. Nếu firmware dùng cổng HTTP riêng, thêm cổng đó sau IP theo dạng `http://IP:cổng`. Bấm **Thử**, rồi **Lưu cài đặt** khi có kết quả. Nếu có quyền cấu hình router, có thể đặt DHCP reservation cho ESP32 để router luôn cấp cùng một IP.
+1. Bật ESP32 và dùng máy tính trên cùng mạng Wi-Fi. Đọc số cổng mới trên màn hình ESP32.
+2. Trong Desktop, mở **Cài đặt → IoT → Hướng dẫn ESP32**. Bật gửi cảnh báo. Nếu màn hình ESP32 hiện địa chỉ đầy đủ, nhập địa chỉ đó vào ô **Địa chỉ thiết bị**. Nếu màn hình chỉ hiện số cổng, giữ IP hiện tại và thay số cổng sau IP. Ví dụ cổng mới là `8081`, đổi `http://192.168.1.20:8080` thành `http://192.168.1.20:8081`. Nếu địa chỉ hiện tại chỉ có IP, thêm cổng sau IP.
+3. Bấm **Thử**. Khi ESP32 phát âm thử, bấm **Lưu cài đặt**.
 
 ## Kiểm thử
 
