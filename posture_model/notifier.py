@@ -59,8 +59,11 @@ def format_message(ev, cfg=None, tips=None):
     local_neck = ev.get("alertType") == "NECK_TRUNK" and "currentClass" in ev
     if local_neck:
         title, body = neck_reminder(ev["currentClass"], ev.get("consistentClass"), ev["reminderNumber"])
-    if ev.get("eventType") == "ALERT_REPEATED":
-        title += labels()["ui"]["repeat_suffix"].format(level=ev.get("reminderNumber", ev.get("level", 2)))
+    number = ev.get("reminderNumber")
+    if number is not None and number > 1:
+        title += f" · Nhắc lần {number}"
+    elif number is None and ev.get("eventType") == "ALERT_REPEATED":
+        title += labels()["ui"]["repeat_suffix"].format(level=ev.get("level", 2))
     evidence = explanation(ev)
     tip = tips.tip_for(ev.get("alertType")) if tips is not None and ev.get("eventType") in ("ALERT_STARTED", "ALERT_REPEATED") else None
     return title, body + ('\n' + evidence if evidence else '') + ('\nMẹo: ' + tip if tip else '')

@@ -62,7 +62,7 @@ def main():
 
     multiple = dict(state="BAD", neck="BAD", postureClass="SLOUCH", tilt="CANH BAO", distance="BAD")
     window.set_state(multiple)
-    assert all(issue in window.hint.text() for issue in ("gù lưng", "Vai đang lệch", "quá gần"))
+    assert all(issue in window.hint.text() for issue in ("Gù lưng", "Lệch vai", "quá gần"))
     assert not window.front_note.isVisible()
     assert illustration.choice.isVisible() and illustration.choice.count() == 3
     illustration.choice.setCurrentIndex(illustration.choice.findData("SHOULDER"))
@@ -87,7 +87,7 @@ def main():
     window.set_state(dict(state="BAD", neck="BAD", frontSkipped=True))
     assert "Chưa xác định được kiểu sai" in window.hint.text() and not illustration.isVisible()
     window.set_state(dict(state="BAD", neck="GOOD", tilt="BAD"))
-    assert "Vai đang lệch" in window.hint.text() and "Chưa xác định" not in window.hint.text()
+    assert "Lệch vai" in window.hint.text() and "Chưa xác định" not in window.hint.text()
     window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
     window.set_state(dict(state="GOOD", frontSkipped=True))
     assert not window.hint.text() and not window.banner.isVisible() and window.front_note.isVisible()
@@ -97,8 +97,8 @@ def main():
                   reminderNumbers={"NECK_TRUNK": 2, "SHOULDER_TILT": 1})
     window.set_state(active)
     window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
-    assert window.primary_alert.title.text() == "Đang gù lưng · Nhắc lần 2"
-    assert "Vai đang lệch" in window.hint.text() and window.banner.isHidden()
+    assert window.primary_alert.title.text() == "Gù lưng · Nhắc lần 2"
+    assert "Lệch vai" in window.hint.text() and window.banner.isHidden()
     window.resize(860, 660)
     app.processEvents()
     assert window.illustration.mapToGlobal(window.illustration.rect().topLeft()).x() > window.sit.mapToGlobal(window.sit.rect().topRight()).x()
@@ -118,10 +118,10 @@ def main():
         app.processEvents()
         window.grab().save(str(output / "shoulder-resolved.png"))
     window.set_state(dict(active, consistentClass=None, reminderNumbers={"NECK_TRUNK": 3, "SHOULDER_TILT": 1}))
-    assert window.primary_alert.title.text() == "Tư thế cổ và lưng · Nhắc lần 3"
-    assert "Hiện tại: đang gù lưng" in window.primary_alert.body.text()
+    assert window.primary_alert.title.text() == "Cổ và lưng · Nhắc lần 3"
+    assert "Hiện tại: gù lưng" in window.primary_alert.body.text()
     window.set_state(dict(active, neck="GOOD", postureClass=None, reminderNumbers={"SHOULDER_TILT": 1}))
-    assert "Vai đang lệch" in window.primary_alert.title.text()
+    assert "Lệch vai" in window.primary_alert.title.text()
     window.set_state(dict(active, reminderNumbers={"NECK_TRUNK": 1, "SHOULDER_TILT": 1}))
     assert window.primary_group == "SHOULDER_TILT", "Stable priority on ties"
     window.set_state(dict(state="GOOD"))

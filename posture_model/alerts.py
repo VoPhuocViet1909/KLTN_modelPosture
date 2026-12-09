@@ -69,7 +69,7 @@ class AlertTracker:
         events = []
         if bad is True and self.bad_since is None and not self.alerting:
             self.consistent_class = posture_class
-        elif self.consistent_class != posture_class:
+        elif bad is not False and self.consistent_class != posture_class:
             self.consistent_class = None
         if bad is True:
             self.good_since = None
@@ -78,11 +78,11 @@ class AlertTracker:
             if not self.alerting:
                 if now - self.bad_since >= self.alert_sec:
                     self.status, self.level, self.alert_started = "CANH BAO", 1, self.bad_since
-                    self.reminder_number = 1
                     self.count += 1
                     notify = now - self.last_start_notify >= self.cooldown_sec
                     if notify:
                         self.last_start_notify = now
+                    self.reminder_number = int(notify)
                     self.last_notify = now
                     events.append(self._ev("ALERT_STARTED", now, startedAt=self.alert_started, notify=notify))
                 else:

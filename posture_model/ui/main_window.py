@@ -26,7 +26,8 @@ def posture_issues(state):
         issues.append((None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung."))
     if not state.get("frontSkipped"):
         if state.get("tilt") in BAD_STATES:
-            issues.append(("SHOULDER", "Vai đang lệch hoặc nhô lên", "Thả lỏng vai và giữ hai vai ngang nhau."))
+            title = "Nhô vai" if state.get("shoulderRaised") else "Lệch vai"
+            issues.append(("SHOULDER", title, "Thả lỏng và đưa hai vai về ngang nhau."))
         if state.get("distance") in BAD_STATES:
             issues.append(("TOO_CLOSE", "Đang ngồi quá gần màn hình", "Lùi ghế ra xa màn hình."))
     return issues or [(None, "Chưa xác định được kiểu sai", "Ngồi thẳng và giữ tai, vai, hông trong khung.")]
@@ -366,10 +367,6 @@ class MainWindow(QMainWindow):
         else:
             self.front_note.clear()
         self.front_note.setVisible(bool(self.front_note.text()))
-        notice_status = {"NECK_TRUNK": "neck", "SHOULDER_TILT": "tilt", "TOO_CLOSE": "distance"}
-        notice_metric = notice_status.get(getattr(self, "_notice_type", None))
-        if notice_metric and (st != "BAD" or s.get(notice_metric) not in BAD_STATES):
-            self.banner.hide()
         if st != "BAD":
             self.primary_group = None
             self.primary_alert.hide()
@@ -429,15 +426,12 @@ class MainWindow(QMainWindow):
                 self.primary_alert.show_alert(*content, persistent=True)
                 self.primary_content = content
             remaining = [row for row in rows if row != primary]
-            if getattr(self, "_notice_type", None) in numbers:
-                self.banner.hide()
         else:
             self.primary_group = None
             self.primary_alert.hide()
         self.hint.setText("\n\n".join(f"{title}\n{tip}" for _, _, title, tip in remaining))
 
     def show_notice(self, alert_type, title, body):
-        if self.primary_group and alert_type in ("NECK_TRUNK", "SHOULDER_TILT", "TOO_CLOSE"):
+        if alert_type in ("NECK_TRUNK", "SHOULDER_TILT", "TOO_CLOSE"):
             return
-        self._notice_type = alert_type
         self.banner.show_alert(alert_type, title, body)

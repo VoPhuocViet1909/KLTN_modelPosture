@@ -210,6 +210,7 @@ class PostureEngine:
         self._stream_requests = queue.SimpleQueue()
         self._ruler_requests = queue.SimpleQueue()
         self.ruler = None
+        self._shoulder_raised = False
 
     # ---------------------------------------------------------------- điều khiển
     def user_id(self):
@@ -702,6 +703,7 @@ class PostureEngine:
                 if side_missing is None:
                     side_missing = time.monotonic()
                     self._neck_observed = False
+                    tr_neck.consistent_class = None
                     buf.clear(); valid_buf.clear()
                     self._observe('UNKNOWN')
                     self.listener.on_state(dict(state='UNKNOWN', stream=self.stream_info()))
@@ -937,7 +939,8 @@ class PostureEngine:
                         if t_hist:
                             t_med = float(np.median(t_hist))
                             on, off = cfg["shoulder_tilt_on"], cfg["shoulder_tilt_off"]
-                            bad = True if abs(t_med) > on else False if abs(t_med) < off else None
+                            tilt_bad = abs(t_med) > on
+                            bad = True if tilt_bad else False if abs(t_med) < off else None
                             snap["tiltRel"] = t_med
                             if raise_en and r_hist:
                                 r_med = float(np.median(r_hist))
@@ -961,6 +964,8 @@ class PostureEngine:
                             if moving:
                                 tr_tilt.hold_reset()       # chưa CANH BAO: đếm lại alert_sec sau khi hết cử động
                             else:
+                                if ok and bad is True:
+                                    self._shoulder_raised = not tilt_bad
                                 emit(tr_tilt.update(bad if ok else None, now))
 
                     # ---- nhánh 3: khoảng cách mắt – màn hình
@@ -1023,7 +1028,7 @@ class PostureEngine:
                     sittingSec=rem.sitting_sec(now), away=pres.away,
                     distanceCm=None if not np.isfinite(d_med) or ed is None else float(d_med),
                     reminderNumbers={t.alert_type: t.reminder_number for t in trackers if t.alerting},
-                    consistentClass=tr_neck.consistent_class,
+                    consistentClass=tr_neck.consistent_class, shoulderRaised=self._shoulder_raised,
                     neck=tr_neck.status, tilt=tr_tilt.status if tilt_base is not None else "...",
                     distance=tr_dist.status if ed is not None else "...", pBad=snap.get("pBad"),
                     postureClass=pcls, postureLabel=posture_class.class_label_vi(pcls),
