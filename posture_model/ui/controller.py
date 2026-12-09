@@ -686,7 +686,9 @@ class AppController(QObject):
             self.tray.showMessage("Posture Monitor", msg, QSystemTrayIcon.Warning, 8000)
 
     def _clear_notices(self):
-        self.window.clear_notices()
+        self.window.primary_group = None
+        self.window.primary_alert.hide()
+        self.window.banner.hide()
         if self._dialog is not None:
             self._dialog.close()
 

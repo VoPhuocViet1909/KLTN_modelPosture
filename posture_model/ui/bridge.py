@@ -92,5 +92,5 @@ class QtNotifier(QObject, NotifierBase):
     def __call__(self, ev):
         if not ev.get("notify"):
             return
-        title, body = format_message(ev, self.cfg, self.tips, use_posture_context=True)
+        title, body = format_message(ev, self.cfg, self.tips)
         self.notice.emit(title, body, ev.get("severity", "LOW"), ev.get("alertType") or "", ev.get("eventType", ""))

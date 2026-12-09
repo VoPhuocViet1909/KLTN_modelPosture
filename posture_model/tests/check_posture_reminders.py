@@ -20,22 +20,23 @@ class Scenario:
     def __init__(self, controller):
         self.controller = controller
         self.engine = PostureEngine(EngineOptions(), notifier=controller.notifier)
-        self.neck, self.shoulder, self.distance = self.engine.trackers = tuple(
+        self.engine.tr_neck, self.shoulder, self.distance = self.engine.trackers = tuple(
             AlertTracker(group) for group in ("NECK_TRUNK", "SHOULDER_TILT", "TOO_CLOSE")
         )
 
     def step(self, now, *, neck=True, label="SLOUCH", shoulder=False, distance=False):
-        neck_events = self.neck.update(neck, now)
-        self.neck.observe_label(label if neck is True else None, recovering=neck is False)
+        self.engine.snap = {"postureClass": label}
+        neck_events = self.engine.tr_neck.update(neck, now, label if neck is True else None)
         events = neck_events + self.shoulder.update(shoulder, now) + self.distance.update(distance, now)
         for event in events:
             self.engine._notify_local(event)
         bad = any(tracker.status in ("BAD", "CANH BAO") for tracker in self.engine.trackers)
         self.controller.bridge.state.emit(dict(
-            state="BAD" if bad else "GOOD", neck=self.neck.status, tilt=self.shoulder.status,
-            distance=self.distance.status, postureClass=label if self.neck.status in ("BAD", "CANH BAO") else None,
+            state="BAD" if bad else "GOOD", neck=self.engine.tr_neck.status, tilt=self.shoulder.status,
+            distance=self.distance.status, postureClass=label if self.engine.tr_neck.status in ("BAD", "CANH BAO") else None,
             distanceCm=46 if distance else 62, sittingSec=now,
-            postureReminders={t.alert_type: self.engine._reminder_state(t) for t in self.engine.trackers if t.alerting}
+            reminderNumbers={t.alert_type: t.reminder_number for t in self.engine.trackers if t.alerting},
+            consistentClass=self.engine.tr_neck.consistent_class
         ))
         QApplication.processEvents()
         return events
@@ -59,8 +60,8 @@ def main(output=None):
             assert window.grab().save(str(output / name))
 
     def banner(title):
-        assert window.banner.isVisible() and window.banner.title.text() == title
-        assert not window.banner._timer.isActive()
+        assert window.primary_alert.isVisible() and window.primary_alert.title.text() == title
+        assert not window.primary_alert._timer.isActive()
 
     def beeps(sound, *levels):
         assert [call.args[0] for call in sound.call_args_list] == list(levels)
@@ -68,23 +69,22 @@ def main(output=None):
     with patch("ui.controller.beep") as sound:
         run = Scenario(ctl)
         run.step(0)
-        assert "Gù lưng\nThử ngồi thẳng lại" in window.hint.text() and window.banner.isHidden()
+        assert "Gù lưng\nThử ngồi thẳng lại" in window.hint.text() and window.primary_alert.isHidden()
         run.step(4.99)
-        assert window.banner.isHidden()
+        assert window.primary_alert.isHidden()
         run.step(5)
         banner("Gù lưng")
         run.step(244.99)
         banner("Gù lưng")
         run.step(245)
         banner("Gù lưng · Nhắc lần 2")
-        assert "Lưng bạn vẫn đang khom." in window.banner.body.text()
+        assert "Lưng bạn vẫn đang khom." in window.primary_alert.body.text()
         run.step(250, shoulder=True)
         assert run.shoulder.reminder_number == 0
         assert "Lệch vai\nThả lỏng và đưa hai vai về ngang nhau." in window.hint.text()
         run.step(255, shoulder=True)
         assert run.shoulder.reminder_number == 1
         banner("Gù lưng · Nhắc lần 2")
-        assert "Gù lưng · Nhắc lần 2" in window.hint.text()
         capture("two-alerts.png")
         beeps(sound, "MEDIUM")
 
@@ -110,39 +110,39 @@ def main(output=None):
         beeps(sound, "MEDIUM", "HIGH")
 
         run.step(486, neck=False)
+        banner("Gù lưng · Nhắc lần 3")
         run.step(489, neck=False)
-        assert window.banner.isHidden() and not window.hint.text()
+        assert window.primary_alert.isHidden() and not window.hint.text()
         run.step(490)
         run.step(495)
         banner("Gù lưng")
-        assert run.neck.reminder_number == 1
+        assert run.engine.tr_neck.reminder_number == 1
 
         run.step(496, neck=False)
         run.step(499, neck=False)
         run.step(500)
         events = run.step(505)
-        assert events[0]["notify"] is False and run.neck.reminder_number == 0
-        assert window.banner.isHidden() and "Gù lưng" in window.hint.text()
+        assert events[0]["notify"] is False and run.engine.tr_neck.reminder_number == 0
+        assert window.primary_alert.isHidden() and "Gù lưng" in window.hint.text()
         beeps(sound, "MEDIUM", "HIGH")
 
         ctl.cfg.values["notify_sound"] = False
-        window.clear_notices()
+        window.set_state(dict(state="GOOD"))
         run = Scenario(ctl)
         run.step(0, label="FORWARD_HEAD")
         run.step(5, label="FORWARD_HEAD")
         run.step(10)
         run.step(245)
         banner("Cổ và lưng · Nhắc lần 2")
-        assert window.banner.body.text() == "Hiện tại: gù lưng. Thử ngồi thẳng lại."
-        assert window.banner.title.text() in window.hint.text()
+        assert window.primary_alert.body.text() == "Hiện tại: gù lưng. Thử ngồi thẳng lại."
         run.step(246, label=None)
         banner("Tư thế cổ và lưng · Nhắc lần 2")
-        assert "Hãy kiểm tra lại tư thế cổ và lưng." in window.hint.text()
+        assert window.primary_alert.body.text() == "Hãy kiểm tra lại tư thế cổ và lưng."
         run.step(247)
         banner("Cổ và lưng · Nhắc lần 2")
         beeps(sound, "MEDIUM", "HIGH")
 
-        window.clear_notices()
+        window.set_state(dict(state="GOOD"))
         run = Scenario(ctl)
         run.step(0, neck=False, shoulder=True)
         run.step(5, shoulder=True)

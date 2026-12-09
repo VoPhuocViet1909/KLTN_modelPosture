@@ -47,10 +47,10 @@ def main(out):
         print("đã lưu", name)
     w.set_state(CASES[2][1])
     w.set_state(dict(state="BAD", neck="CANH BAO", postureClass="SLOUCH",
-                     postureReminders={"NECK_TRUNK": {"number": 1, "postureClass": "SLOUCH"}}))
+                     reminderNumbers={"NECK_TRUNK": 1}, consistentClass="SLOUCH"))
     wait(900)
     w.grab().save(os.path.join(out, "07_banner_canh_bao.png"))
-    w.clear_notices()
+    w.set_state(dict(state="GOOD", sittingSec=1800))
     w.show_notice("SIT_TOO_LONG", "Ngồi quá lâu", "Bạn đã ngồi liên tục 30 phút. Đứng dậy đi lại khoảng 2 phút nhé.")
     w.set_state(CASES[1][1])
     wait(900)

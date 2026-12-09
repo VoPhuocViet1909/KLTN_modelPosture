@@ -70,11 +70,11 @@ def test_state_transitions_and_events():
         assert "CALIBRATED" in kinds and "ALERT_STARTED" in kinds and "ALERT_RESOLVED" in kinds, kinds
         assert [a["eventType"] for a in rec.alerts] == ["ALERT_STARTED"]
         assert [a["eventType"] for a in nt.seen] == ["ALERT_STARTED"]
-        assert all("postureReminder" not in event for event in rec.alerts)
-        assert nt.seen[0]["postureReminder"]["number"] == 1
-        assert any(s["state"] == "BAD" and not s["postureReminders"] for s in rec.states)
-        assert any(s["postureReminders"].get("NECK_TRUNK", {}).get("number") == 1 for s in rec.states)
-        assert all(not s["postureReminders"] for s in rec.states if s["state"] == "GOOD")
+        assert all("reminderNumber" not in event for event in rec.alerts)
+        assert nt.seen[0]["reminderNumber"] == 1
+        assert any(s["state"] == "BAD" and not s["reminderNumbers"] for s in rec.states)
+        assert any(s["reminderNumbers"].get("NECK_TRUNK") == 1 for s in rec.states)
+        assert all(not s["reminderNumbers"] for s in rec.states if s["state"] == "GOOD")
         assert rec.syncs and rec.syncs[-1]["hasServer"] is False and rec.metrics
 
 

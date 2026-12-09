@@ -14,9 +14,9 @@ import time
 import unicodedata
 import math
 from datetime import datetime
+from posture_guidance import neck_reminder
 from notification_policy import NotificationPolicy
 
-from ui.posture_alerts import POSTURE_GROUPS, posture_text
 from ui.tokens import labels
 
 # Tên + lời nhắc lấy từ ui/labels.json (khớp ALERT_LABEL của web và bảng 3.5 KeHoach_NgonNguThietKe.md).
@@ -44,14 +44,9 @@ def ascii_vi(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
 
 
-def format_message(ev, cfg=None, tips=None, *, use_posture_context=False):
-    group = ev.get("alertType")
-    reminder = ev.get("postureReminder")
-    if use_posture_context and group in POSTURE_GROUPS and reminder is not None:
-        return posture_text(group, reminder.get("postureClass"), reminder.get("number", 0),
-                            reminder.get("changed", False), reminder.get("variant"))
-    title, body = MESSAGES.get(group, ("Cảnh báo", "Hãy điều chỉnh tư thế."))
-    if group in MESSAGES:
+def format_message(ev, cfg=None, tips=None):
+    title, body = MESSAGES.get(ev.get("alertType"), ("Cảnh báo", "Hãy điều chỉnh tư thế."))
+    if ev.get("alertType") in MESSAGES:
         body = message_for_level(ev["alertType"], ev.get("level", 1))
     data = dict(ev)
     data.setdefault("distanceCm", (ev.get("snapshot") or {}).get("distanceCm", "?"))
@@ -61,7 +56,13 @@ def format_message(ev, cfg=None, tips=None, *, use_posture_context=False):
         body = body.format(**data)
     except (KeyError, ValueError):
         pass
-    if ev.get("eventType") == "ALERT_REPEATED":
+    local_neck = ev.get("alertType") == "NECK_TRUNK" and "currentClass" in ev
+    if local_neck:
+        title, body = neck_reminder(ev["currentClass"], ev.get("consistentClass"), ev["reminderNumber"])
+    number = ev.get("reminderNumber")
+    if number is not None and number > 1:
+        title += f" · Nhắc lần {number}"
+    elif number is None and ev.get("eventType") == "ALERT_REPEATED":
         title += labels()["ui"]["repeat_suffix"].format(level=ev.get("level", 2))
     evidence = explanation(ev)
     tip = tips.tip_for(ev.get("alertType")) if tips is not None and ev.get("eventType") in ("ALERT_STARTED", "ALERT_REPEATED") else None
@@ -71,7 +72,7 @@ def format_message(ev, cfg=None, tips=None, *, use_posture_context=False):
 def explanation(ev):
     """Use measured values only; a binary classifier cannot name a specific cause."""
     facts = []
-    if ev.get('alertType') == 'NECK_TRUNK':
+    if ev.get('alertType') == 'NECK_TRUNK' and 'currentClass' not in ev:
         facts.append('Mô hình nhận diện tư thế sai; chưa phân loại nguyên nhân cụ thể.')
     snapshot = ev.get('snapshot') or {}
     for kind, key, label, unit in [('TOO_CLOSE', 'distanceCm', 'Khoảng cách đo được', 'cm'),

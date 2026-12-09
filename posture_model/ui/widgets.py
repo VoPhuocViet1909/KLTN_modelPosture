@@ -199,7 +199,7 @@ class ConnectionDot(QWidget):
 
 
 class Banner(QFrame):
-    """Banner trong cửa sổ. Lời nhắc nghỉ tự ẩn; cảnh báo tư thế bám theo trạng thái."""
+    """Banner cảnh báo trong cửa sổ, tự ẩn sau 6 giây. Icon + tiêu đề (tên ngắn) + lời nhắc; không tô màu theo mức."""
 
     HIDE_MS = 6000
 
@@ -214,7 +214,6 @@ class Banner(QFrame):
         col = QVBoxLayout()
         col.setSpacing(2)
         self.title = QLabel()
-        self.title.setWordWrap(True)
         self.title.setStyleSheet("font-weight: 600;")
         self.body = QLabel()
         self.body.setWordWrap(True)

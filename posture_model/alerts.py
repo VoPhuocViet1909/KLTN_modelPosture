@@ -45,8 +45,7 @@ class AlertTracker:
         self.last_start_notify = -1e9
         self.level = 0
         self.reminder_number = 0
-        self.current_label = None
-        self.label_changed = False
+        self.consistent_class = None
         self.count = 0                 # số đợt cảnh báo trong phiên
 
     # ------------------------------------------------------------------
@@ -59,24 +58,19 @@ class AlertTracker:
     def alerting(self):
         return self.status == "CANH BAO"
 
-    def observe_label(self, label, recovering=False):
-        """Theo dõi nhãn trong đợt sai liên tục, kể cả lúc chưa tới lần nhắc đầu."""
-        if self.bad_since is None and not self.alerting:
-            self.current_label, self.label_changed = None, False
-        elif not recovering:
-            if label is None or (self.current_label is not None and self.current_label != label):
-                self.label_changed = True
-            self.current_label = label
-
     def _ev(self, kind, now, **extra):
         e = dict(eventType=kind, alertType=self.alert_type, t=now,
                  severity=SEVERITY.get(max(self.level, 1), "LOW"), level=max(self.level, 1))
         e.update(extra)
         return e
 
-    def update(self, bad, now):
+    def update(self, bad, now, posture_class=None):
         """Trả về danh sách sự kiện (thường rỗng)."""
         events = []
+        if bad is True and self.bad_since is None and not self.alerting:
+            self.consistent_class = posture_class
+        elif bad is not False and self.consistent_class != posture_class:
+            self.consistent_class = None
         if bad is True:
             self.good_since = None
             if self.bad_since is None:
@@ -94,8 +88,8 @@ class AlertTracker:
                 else:
                     self.status = "BAD"
             elif self.repeat_sec and now - self.last_notify >= self.repeat_sec:
-                self.level = min(self.level + 1, self.max_level)
                 self.reminder_number += 1
+                self.level = min(self.level + 1, self.max_level)
                 self.last_notify = now
                 events.append(self._ev("ALERT_REPEATED", now, startedAt=self.alert_started,
                                        durationSec=round(now - self.alert_started, 1), notify=True))
@@ -121,7 +115,7 @@ class AlertTracker:
                      durationSec=round(end - self.alert_started, 1), reason=reason, notify=False)
         self.alert_started, self.level, self.last_notify = None, 0, None
         self.reminder_number = 0
-        self.current_label, self.label_changed = None, False
+        self.consistent_class = None
         return e
 
     def reset(self, now=None, reason="RESET"):
@@ -132,7 +126,7 @@ class AlertTracker:
         self.status, self.bad_since, self.good_since = "...", None, None
         self.alert_started, self.level, self.last_notify = None, 0, None
         self.reminder_number = 0
-        self.current_label, self.label_changed = None, False
+        self.consistent_class = None
         return events
 
 

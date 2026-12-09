@@ -88,11 +88,38 @@ def main():
     assert "Chưa xác định được kiểu sai" in window.hint.text() and not illustration.isVisible()
     window.set_state(dict(state="BAD", neck="GOOD", tilt="BAD"))
     assert "Lệch vai" in window.hint.text() and "Chưa xác định" not in window.hint.text()
-    window.set_state(dict(state="BAD", tilt="CANH BAO", postureReminders={"SHOULDER_TILT": {"number": 1}}))
-    assert window.banner.isVisible()
+    window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
     window.set_state(dict(state="GOOD", frontSkipped=True))
     assert not window.hint.text() and not window.banner.isVisible() and window.front_note.isVisible()
     assert illustration.isVisible() and not illustration.example.isVisible()
+    active = dict(state="BAD", neck="CANH BAO", postureClass="SLOUCH", consistentClass="SLOUCH",
+                  tilt="CANH BAO", sittingSec=255, distanceCm=60,
+                  reminderNumbers={"NECK_TRUNK": 2, "SHOULDER_TILT": 1})
+    window.set_state(active)
+    window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
+    assert window.primary_alert.title.text() == "Gù lưng · Nhắc lần 2"
+    assert "Lệch vai" in window.hint.text() and window.banner.isHidden()
+    window.resize(400, 660)
+    window.hide()
+    window.show()
+    app.processEvents()
+    assert window.primary_alert.isVisible() and scroll.horizontalScrollBar().maximum() == 0
+    if output:
+        window.grab().save(str(output / "two-active-alerts.png"))
+    window.set_state(dict(active, tilt="GOOD", reminderNumbers={"NECK_TRUNK": 2}))
+    assert window.hint.text() == "" and "lần 2" in window.primary_alert.title.text()
+    if output:
+        window.grab().save(str(output / "shoulder-resolved.png"))
+    window.set_state(dict(active, consistentClass=None, reminderNumbers={"NECK_TRUNK": 3, "SHOULDER_TILT": 1}))
+    assert window.primary_alert.title.text() == "Cổ và lưng · Nhắc lần 3"
+    assert "Hiện tại: gù lưng" in window.primary_alert.body.text()
+    window.set_state(dict(active, neck="GOOD", postureClass=None, reminderNumbers={"SHOULDER_TILT": 1}))
+    assert "Lệch vai" in window.primary_alert.title.text()
+    window.set_state(dict(active, reminderNumbers={"NECK_TRUNK": 1, "SHOULDER_TILT": 1}))
+    assert window.primary_group == "SHOULDER_TILT", "Stable priority on ties"
+    window.set_state(dict(state="GOOD"))
+    assert window.primary_alert.isHidden()
+    window.resize(560, 760)
     dialog = CameraSetupDialog('1', '-1')
     dialog.show()
     app.processEvents()
