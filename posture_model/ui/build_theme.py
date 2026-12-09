@@ -18,6 +18,7 @@ QFrame#panel QLabel#preview {{ background: {muted}; border: 1px solid {border}; 
 QLabel {{ background: transparent; }}
 QLabel#pageTitle {{ font-size: {page_title}px; font-weight: 600; }}
 QLabel#sectionTitle {{ font-size: {section_title}px; font-weight: 500; }}
+QFrame#readingTile {{ background: {surface}; border-radius: {control}px; }}
 QLabel#note {{ font-size: {note}px; color: {muted_foreground}; }}
 QLabel#bigNumber {{ font-size: {big_number}px; font-weight: 600; }}
 QLabel#stateText {{ font-size: {section_title}px; font-weight: 500; color: {foreground}; }}
