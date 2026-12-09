@@ -1,5 +1,5 @@
 """
-Ước lượng khoảng cách mắt – màn hình từ CAM LAPTOP (chính diện), theo mô hình camera lỗ kim:
+Ước lượng khoảng cách mắt – camera từ CAM TRƯỚC (chính diện), theo mô hình camera lỗ kim:
 
     khoảng cách (mm) = tiêu cự (px) × kích thước thật (mm) / kích thước trên ảnh (px)
 
@@ -23,6 +23,7 @@ FACE_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
             "face_landmarker/float16/latest/face_landmarker.task")
 IRIS_MM = 11.7
 IPD_MM = 63.0
+EYE_SIZES_MM = {"iris": IRIS_MM, "ipd": IPD_MM}
 # viền mống mắt: (phải-ảnh, trên, trái-ảnh, dưới) cho từng mắt
 IRIS_RINGS = ((469, 470, 471, 472), (474, 475, 476, 477))
 
@@ -32,6 +33,9 @@ class EyeDistance:
         self.hfov_deg = hfov_deg
         self.focal = None          # px, có sau hiệu chỉnh
         self.kind = None           # "iris" | "ipd"
+        self.focal_kind = None     # Giới hạn tiêu cự đã học cho đúng phương pháp.
+        self.ruler_fit = None
+        self.ruler_default = False
         self.det = None
         self.last_ts = -1
         if use_face:
@@ -77,7 +81,7 @@ class EyeDistance:
         if pose_L is None:
             return np.nan
         l, r = pose_L[2], pose_L[5]
-        if min(l[2], r[2]) < min_vis:
+        if not (np.isfinite(l[2]) and np.isfinite(r[2]) and min(l[2], r[2]) >= min_vis):
             return np.nan
         return float(np.hypot(*(r[:2] - l[:2])))
 
@@ -97,19 +101,28 @@ class EyeDistance:
 
     def calibrate(self, px_samples, kinds, known_cm=None):
         """Gọi sau giai đoạn hiệu chỉnh. Nếu biết khoảng cách thật lúc hiệu chỉnh thì tính tiêu cự."""
-        px = np.array([p for p, k in zip(px_samples, kinds) if k is not None and np.isfinite(p)], float)
-        ks = [k for k in kinds if k]
-        if len(px) < 5:
+        samples = {kind: [] for kind in EYE_SIZES_MM}
+        for px, kind in zip(px_samples, kinds):
+            if kind in samples and np.isfinite(px) and px > 1:
+                samples[kind].append(px)
+        kind = max(samples, key=lambda k: len(samples[k]))
+        if len(samples[kind]) < 5:
             return None
-        self.kind = max(set(ks), key=ks.count)
-        med = float(np.median([p for p, k in zip(px_samples, kinds) if k == self.kind]))
-        if known_cm:
-            self.focal = known_cm * 10 * med / (IRIS_MM if self.kind == "iris" else IPD_MM)
-        return med
+        median = float(np.median(samples[kind]))
+        self.kind = kind
+        if known_cm is not None and math.isfinite(known_cm) and known_cm > 0:
+            self.focal = known_cm * 10 * median / EYE_SIZES_MM[kind]
+            self.focal_kind = kind
+        return median
 
     def to_cm(self, px, kind, width_px):
-        if not (np.isfinite(px) and px > 1) or kind is None:
+        if not (np.isfinite(px) and px > 1) or kind not in EYE_SIZES_MM:
             return np.nan
-        f = self.focal if self.focal else self.default_focal(width_px)
-        real = IRIS_MM if kind == "iris" else IPD_MM
-        return f * real / px / 10.0
+        if self.ruler_fit is not None:
+            fit_kind, fit_focal = self.ruler_fit
+            focal = fit_focal if fit_kind == kind else None
+        elif self.ruler_default or self.focal_kind not in (None, kind):
+            focal = None
+        else:
+            focal = self.focal
+        return (focal or self.default_focal(width_px)) * EYE_SIZES_MM[kind] / px / 10

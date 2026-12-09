@@ -164,6 +164,27 @@ của đúng phiên. Baseline thô lấy từ hai nguồn có thật:
 - Mỗi `alertType` trong `ui/labels.json` có `messages` cho mức 1/2/3; `format_message` (dùng chung cho toast, banner, popup và `ui/bridge.py`) chọn theo `ev["level"]`. Nội dung theo `TaiLieu/KeHoach_LLM_TuVanSucKhoe.md` mục 1.
 - `SIT_TOO_LONG` (`alerts.py`, `Reminders`): nhắc lần đầu ở `sit_limit_min` (mặc định **30** phút), sau đó mỗi `sit_repeat_min`. Mức theo số phút đã ngồi (hằng số `SIT_LEVEL_MIN = (60, 90)`): dưới 60 phút = LOW/1 (toast), 60–89 phút = MEDIUM/2 (toast + bíp), từ 90 phút = HIGH/3 (thêm popup). Không có khóa cấu hình mới, schema không đổi.
 
+## Hiệu chỉnh khoảng cách mắt–camera
+
+Sau khi kiểm tra ảnh camera trước, chọn **Hiệu chỉnh bằng thước** hoặc **Dùng ước lượng mặc định**. Cũng có thể mở
+**Hiệu chỉnh khoảng cách mắt–camera** từ màn theo dõi khi camera trước đang hoạt động. Bước này có thể mở trước khi
+kiểm tra tư thế đạt, kể cả khi khoảng cách thô đang dưới ngưỡng.
+
+1. Ngồi ở vị trí thường dùng, nhìn thẳng. Đo từ mắt tới webcam, nhập số cm rồi bấm **Bắt đầu đo**.
+2. Giữ đầu yên và nhìn vào camera. Ứng dụng lấy mẫu cùng một phương pháp. Nếu thiếu mẫu, không thấy rõ mắt hoặc
+   mất hình, chỉnh lại vị trí hoặc kết nối camera rồi bấm **Thử lại** với số cm đã nhập.
+3. Khi hiện **Đã hiệu chỉnh ở … cm**, lùi ghế một chút để kiểm tra số đo tăng rồi chọn **Lưu và tiếp tục**.
+   Đóng hộp thoại trước khi lưu sẽ giữ kết quả đang dùng.
+
+Ứng dụng tính tiêu cự hiệu dụng theo một mốc đo thật. Số cm đưa lên giao diện và dùng để xét **Quá gần**
+đều đi qua cùng phép đổi. Ví dụ, mốc đo 60 cm dùng cùng ngưỡng bật 50 cm và gỡ 55 cm. Nếu đang hiệu chỉnh bằng
+mống mắt mà phải chuyển sang hai mắt, phép đo hai mắt dùng ước lượng mặc định của phương pháp đó và cửa sổ làm mượt mới.
+
+Ứng dụng chỉ khôi phục khi xác nhận được cùng camera và cùng chế độ ảnh (kích thước, backend, định dạng và mức zoom
+mà thiết bị báo), trong cùng phạm vi người dùng và vị trí. Hiện xác minh danh tính được với camera USB có serial
+và nút video V4L2 tương ứng trên Linux. Nếu ứng dụng chỉ biết số thứ tự camera, kết quả dùng cho lần mở camera hiện tại.
+Đo lại khi đổi camera hoặc thay đổi góc đặt. Hình camera dùng để đo tại máy.
+
 ## Minh họa tư thế 3D
 
 Khi Desktop nhận ra một lỗi, màn hình theo dõi đặt **Minh họa lỗi** cạnh **Cách chỉnh** để chỉ rõ vùng đầu,

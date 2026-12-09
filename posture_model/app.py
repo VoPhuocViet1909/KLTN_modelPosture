@@ -52,16 +52,18 @@ def main(argv=None):
     side = a.side if a.side is not None else str(settings.value("side", "0" if first_run else "1"))
     front = a.front if a.front is not None else str(settings.value("front", "-1" if first_run else "0"))
     server = a.api_base_url or settings.value("server")
+    distance_choice = None
     if first_run:
         apply_theme(app)
         setup = CameraSetupDialog(side, front)
         if setup.exec() != CameraSetupDialog.Accepted:
             return 0
         side, front = setup.result_values
+        distance_choice = setup.distance_choice
         setup.deleteLater()
     opts = EngineOptions(side=side, front=front, side_video=a.side_video, front_video=a.front_video,
                          config=a.config, events=a.events, metrics_out=a.metrics_out, outbox=a.outbox,
-                         no_face=a.no_face, max_sec=a.max_sec)
+                         no_face=a.no_face, max_sec=a.max_sec, distance_choice=distance_choice)
     ctl = AppController(app, opts, base_url=server)
     ctl.start(local_by_default=first_run or (configured and automatic and a.api_base_url is None))
     code = app.exec()

@@ -18,6 +18,7 @@ from alerts import machine_device_id
 from engine import EngineOptions
 import ui.camera_setup as camera_setup
 from ui.controller import AppController
+from ui.distance_setup import DistanceSetupDialog
 from ui.setup_view import validate_server
 from ui.theme import apply_theme
 
@@ -114,8 +115,32 @@ def main():
             wait_for(lambda: dual.next.isEnabled())
             assert dual.image.images
             dual.next.click()
+            assert dual.ruler_option.isVisible() and dual.default_option.isVisible()
+            dual.go_back()
+            assert dual.image.images
+            dual.next.click()
+            dual.default_option.click()
+            assert dual.distance_choice == "default"
             assert dual.result_values == ("0", "1") and settings.value("front") == "1"
             assert all(c.closed for c in opened)
+
+        ruler = DistanceSetupDialog()
+        actions = []
+        ruler.requested.connect(lambda action, value: actions.append((action, value)))
+        ruler.show()
+        ruler.cm.setText("0")
+        ruler.start.click()
+        assert not actions and "20 đến 150" in ruler.feedback.text()
+        ruler.cm.setText("60,5")
+        ruler.start.click()
+        assert actions == [("start", 60.5)] and ruler.progress.isVisible()
+        ruler.update_view(dict(phase="failed", note="Chưa thấy rõ mắt."))
+        assert ruler.cm.text() == "60,5" and ruler.start.text() == "Thử lại"
+        ruler.start.click()
+        ruler.update_view(dict(phase="result", known_cm=60.5, preview=72, persistent=False))
+        assert "Đã hiệu chỉnh ở 60,5 cm" in ruler.feedback.text() and "72 cm" in ruler.feedback.text()
+        ruler.reject()
+        assert not any(action == "save" for action, _ in actions)
 
         ctl = AppController(app, EngineOptions(), store=None)
         restarted = []
@@ -128,6 +153,7 @@ def main():
         class AcceptedSetup:
             Accepted = 1
             result_values = ("3", "-1")
+            distance_choice = None
             checked_cameras = ("3", "-1", "2026-12-10T00:00:00Z")
 
             def __init__(self, *args):
@@ -174,7 +200,7 @@ def main():
         assert ctl.window.hint.text() == previous
         ctl.app.aboutToQuit.disconnect(ctl._shutdown)
         ctl._shutdown()
-        for widget in (dialog, dual, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu):
+        for widget in (dialog, dual, ruler, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu):
             widget.deleteLater()
         ctl.deleteLater()
     app.shutdown()
