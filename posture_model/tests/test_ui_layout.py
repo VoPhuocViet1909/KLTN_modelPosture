@@ -99,16 +99,23 @@ def main():
     window.show_notice("SHOULDER_TILT", "Lệch vai", "Thả lỏng vai")
     assert window.primary_alert.title.text() == "Gù lưng · Nhắc lần 2"
     assert "Lệch vai" in window.hint.text() and window.banner.isHidden()
+    window.resize(860, 660)
+    app.processEvents()
+    assert window.illustration.mapToGlobal(window.illustration.rect().topLeft()).x() > window.sit.mapToGlobal(window.sit.rect().topRight()).x()
+    if output:
+        window.grab().save(str(output / "desktop-monitor-wide.png"))
     window.resize(400, 660)
     window.hide()
     window.show()
     app.processEvents()
+    QTest.qWait(35)
     assert window.primary_alert.isVisible() and scroll.horizontalScrollBar().maximum() == 0
     if output:
         window.grab().save(str(output / "two-active-alerts.png"))
     window.set_state(dict(active, tilt="GOOD", reminderNumbers={"NECK_TRUNK": 2}))
     assert window.hint.text() == "" and "lần 2" in window.primary_alert.title.text()
     if output:
+        app.processEvents()
         window.grab().save(str(output / "shoulder-resolved.png"))
     window.set_state(dict(active, consistentClass=None, reminderNumbers={"NECK_TRUNK": 3, "SHOULDER_TILT": 1}))
     assert window.primary_alert.title.text() == "Cổ và lưng · Nhắc lần 3"
