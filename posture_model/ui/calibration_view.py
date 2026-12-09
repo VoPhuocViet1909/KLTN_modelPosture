@@ -1,15 +1,16 @@
 """Màn hiệu chỉnh: hướng dẫn tư thế, danh sách kiểm tra cập nhật trực tiếp (✓ / ✗ / đang chờ), lý do khi không đạt kèm
-đếm ngược làm lại, nút "Hiệu chỉnh lại" và "Bỏ qua camera laptop". Màu chỉ phụ: mỗi mục luôn có icon + chữ."""
+đếm ngược làm lại, nút "Hiệu chỉnh lại" và "Bỏ qua camera trước". Màu chỉ phụ: mỗi mục luôn có icon + chữ."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui import icons
+from ui.camera_view import FitView, frame_images
 from ui.tokens import color
 from ui.widgets import tabular
 
 # thứ tự + nhãn hiển thị lúc chưa có dữ liệu (khớp calibration.CHECKS)
 ROWS = [("side_visible", "Thấy bạn ở camera hông"), ("back", "Lưng thẳng"), ("neck", "Cổ thẳng"),
-        ("still", "Ngồi yên"), ("shoulders", "Thấy hai vai (camera laptop)"), ("distance", "Khoảng cách tới màn hình")]
+        ("still", "Ngồi yên"), ("shoulders", "Thấy hai vai (camera trước)"), ("distance", "Khoảng cách tới màn hình")]
 FRONT_ROWS = {"shoulders", "distance"}
 
 
@@ -28,6 +29,11 @@ class CalibrationView(QWidget):
         self.guide = QLabel()
         self.guide.setWordWrap(True)
         lay.addWidget(self.guide)
+        self.preview = FitView()
+        self.preview.setMinimumHeight(122)
+        self.preview.setMaximumHeight(180)
+        self.preview.setAccessibleName("Hình camera khi hiệu chỉnh")
+        lay.addWidget(self.preview)
         self.countdown = QLabel("")
         self.countdown.setObjectName("pageTitle")
         self.countdown.setFont(tabular(self.countdown.font()))
@@ -44,6 +50,7 @@ class CalibrationView(QWidget):
             ic, tx = QLabel(), QLabel(text)
             ic.setFixedSize(18, 18)
             h.addWidget(ic)
+            tx.setWordWrap(True)
             h.addWidget(tx, 1)
             box.addWidget(row)
             self.rows[code] = (row, ic, tx, text)
@@ -63,15 +70,20 @@ class CalibrationView(QWidget):
 
         btns = QHBoxLayout()
         self.btn_redo = QPushButton("Hiệu chỉnh lại")
+        self.btn_redo.setMinimumHeight(44)
         self.btn_redo.setIcon(icons.icon("rotate-cw", color("foreground"), 16))
         self.btn_redo.clicked.connect(self.recalibrateRequested)
-        self.btn_skip = QPushButton("Bỏ qua camera laptop")
+        self.btn_skip = QPushButton("Bỏ qua camera trước")
+        self.btn_skip.setMinimumHeight(44)
         self.btn_skip.setToolTip("Chạy không đo lệch vai và khoảng cách")
         self.btn_skip.clicked.connect(self.skipFrontRequested)
         btns.addWidget(self.btn_redo)
         btns.addWidget(self.btn_skip)
         lay.addLayout(btns)
         self.update_view(None, 10, 10)
+
+    def show_frame(self, frame):
+        self.preview.set_images(frame_images(frame))
 
     def _set_row(self, code, ok, text, visible=True):
         row, ic, tx, _ = self.rows[code]
@@ -82,8 +94,8 @@ class CalibrationView(QWidget):
             ic.setPixmap(icons.pixmap("x", color("destructive"), 18))
         else:
             ic.setPixmap(icons.pixmap("circle-dashed", color("muted-foreground"), 18))
-        tx.setText(text)
-        state = {True: "đạt", False: "chưa đạt", None: "đang kiểm tra"}[ok]
+        state = {True: "Đạt", False: "Chưa đạt", None: "Đang kiểm tra"}[ok]
+        tx.setText(f"{text} · {state}")
         ic.setAccessibleName(f"{text}: {state}")
 
     def update_view(self, calib, left, seconds):
@@ -99,7 +111,7 @@ class CalibrationView(QWidget):
                 self._set_row(code, by.get(code), text)
         self.guide.setVisible(not failed)
         self.guide.setText(f"Ngồi thẳng lưng, mắt nhìn màn hình, đặt tay lên đùi hoặc bàn, không gõ phím trong "
-                           f"{int(seconds)} giây.")
+                           f"{int(seconds)} giây. Khi đạt, ứng dụng tự bắt đầu theo dõi.")
         if failed:
             self.title.setText("Chưa hiệu chỉnh được")
             self.countdown.setText(f"Làm lại sau {max(int(round(calib.get('retryLeft', 0))), 0)} giây")
@@ -110,5 +122,5 @@ class CalibrationView(QWidget):
             self.countdown.setText(f"Còn {max(int(round(left)), 0)} giây")
             self.reasons.hide()
         skipped = calib.get("frontSkipped", False)
-        self.note.setText("Đã bỏ qua camera laptop: không đo lệch vai và khoảng cách." if skipped else "")
+        self.note.setText("Đã bỏ qua camera trước: không đo lệch vai và khoảng cách." if skipped else "")
         self.btn_skip.setVisible(front_ok)

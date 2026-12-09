@@ -108,8 +108,8 @@ Camera trước phải đang hoạt động. CLI phía dưới vẫn dùng đư�
 Luồng video v1 bên dưới đã có trong dự án. Nhánh `feat/live-camera-setup` bổ sung cấu hình và hướng dẫn dùng trực tiếp từ desktop/dashboard:
 
 1. Chạy source `posture_model/app.py`, đăng nhập cùng tài khoản sẽ dùng trên web.
-2. Vào **Thiết lập camera và máy chủ** → **Máy chủ video**. Cùng máy dùng `rtsp://127.0.0.1:8554`; khác máy nhập địa chỉ MediaMTX đã cấu hình, ví dụ `rtsp://192.168.1.20:8554`. Không nhập đường dẫn camera hoặc token vào ô này.
-3. Lưu và tiếp tục; chọn camera hông/trước trong **Chia sẻ camera lên web**, bấm **Bật chia sẻ**. Mã thiết bị hiển thị tại đây và có thể bôi chọn để sao chép.
+2. Vào **Cài đặt → Chia sẻ hình → Thiết lập địa chỉ máy chủ video**. Cùng máy dùng `rtsp://127.0.0.1:8554`; khác máy nhập địa chỉ MediaMTX đã cấu hình, ví dụ `rtsp://192.168.1.20:8554`. Không nhập đường dẫn camera hoặc token vào ô này.
+3. Bấm **Lưu cài đặt**, mở lại **Cài đặt → Chia sẻ hình**, chọn camera hông hoặc trước rồi bấm **Bật chia sẻ**. Mã thiết bị hiển thị tại đây và có thể bôi chọn để sao chép.
 4. Trên dashboard → Tổng quan → Camera của bạn, chọn thiết bị hoặc nhập mã nếu chưa có trong danh sách, chọn cùng góc và bấm **Xem camera**.
 5. **Dừng camera** trên web dừng xem; **Dừng chia sẻ** trên desktop dừng gửi. Đóng cửa sổ desktop xuống khay vẫn chia sẻ như trước; đăng xuất dừng publisher.
 

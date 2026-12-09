@@ -5,7 +5,7 @@ Desktop App có giao diện (PySide6). Điểm vào mới; realtime_app.py vẫn
   python app.py --side-video hong.mp4 --front -1          # chạy thử trên video
 
 Cửa sổ chính không hiện camera; nút "Xem camera" mở khung hình có vẽ khung xương. Đóng cửa sổ = thu xuống khay,
-thoát bằng menu khay. Camera chọn tạm qua --side / --front (màn thiết lập sẽ thay ở giai đoạn sau).
+thoát bằng menu khay.
 """
 import argparse
 import os
@@ -18,7 +18,8 @@ from PySide6.QtWidgets import QApplication
 
 from engine import APP_DIR, EngineOptions
 from ui.controller import AppController
-from ui.setup_view import SetupDialog, preferences
+from ui.camera_setup import CameraSetupDialog
+from ui.setup_view import preferences
 from ui.theme import apply_theme
 
 
@@ -45,20 +46,24 @@ def main(argv=None):
     app.setApplicationName("Posture Monitor")
     app.setQuitOnLastWindowClosed(False)
     settings = preferences()
-    side = a.side if a.side is not None else str(settings.value("side", "1"))
-    front = a.front if a.front is not None else str(settings.value("front", "0"))
+    configured = settings.value("configured", False, type=bool)
+    automatic = a.side is None and not a.side_video
+    first_run = not configured and automatic
+    side = a.side if a.side is not None else str(settings.value("side", "0" if first_run else "1"))
+    front = a.front if a.front is not None else str(settings.value("front", "-1" if first_run else "0"))
     server = a.api_base_url or settings.value("server")
-    if not settings.value("configured", False, type=bool) and a.side is None and not a.side_video:
+    if first_run:
         apply_theme(app)
-        setup = SetupDialog(side, front, server)
-        if setup.exec() != SetupDialog.Accepted:
+        setup = CameraSetupDialog(side, front)
+        if setup.exec() != CameraSetupDialog.Accepted:
             return 0
-        side, front, server = setup.result_values
+        side, front = setup.result_values
+        setup.deleteLater()
     opts = EngineOptions(side=side, front=front, side_video=a.side_video, front_video=a.front_video,
                          config=a.config, events=a.events, metrics_out=a.metrics_out, outbox=a.outbox,
                          no_face=a.no_face, max_sec=a.max_sec)
     ctl = AppController(app, opts, base_url=server)
-    ctl.start()
+    ctl.start(local_by_default=first_run or (configured and automatic and a.api_base_url is None))
     code = app.exec()
     # Finalize Qt before Python tears down controller/widget reference cycles.
     app.shutdown()

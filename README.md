@@ -8,7 +8,7 @@ Bước 12/A2, nhánh `feat/notification-policy`: web Cấu hình có chính sá
 
 A6, nhánh `feat/config-offline-history` (13/11/2026): app hiển thị phiên bản cấu hình đã nạp, lấy lại lúc kết nối lại và kiểm mỗi 30 giây. **Dữ liệu trên máy** mở lịch sử sự kiện/số liệu theo tài khoản và máy chủ, lọc/phân trang/xuất tóm tắt JSON. Dữ liệu cũ chưa rõ máy chủ cần xác nhận trước khi gửi; ID/payload được giữ nguyên. Xem [hướng dẫn cấu hình và dữ liệu trên máy](api_handover/config-offline-history.md). Đã kiểm local/mock, chưa nghiệm thu backend/webcam thật hoặc build exe mới.
 
-Truyền hình lên dashboard, nhánh `feat/live-camera-setup` (13/11/2026): mở Thiết lập → Máy chủ video để lưu địa chỉ RTSP cho backend hiện tại; bật chia sẻ trong app, sao chép mã thiết bị hiển thị rồi dùng trên web. Cùng máy giữ `rtsp://127.0.0.1:8554`; khác máy cần MediaMTX/mạng được cấu hình trước. Xem [hướng dẫn camera](api_handover/live-camera.md). Mặc định không chia sẻ; không có video outbox hoặc ghi hình. Chưa đóng gói lại exe.
+Truyền hình lên dashboard, nhánh `feat/live-camera-setup` (13/11/2026): mở **Cài đặt → Chia sẻ hình** để bật chia sẻ hoặc lưu địa chỉ RTSP cho máy chủ hiện tại, sao chép mã thiết bị hiển thị rồi dùng trên web. Cùng máy giữ `rtsp://127.0.0.1:8554`; khác máy cần MediaMTX/mạng được cấu hình trước. Xem [hướng dẫn camera](api_handover/live-camera.md). Mặc định không chia sẻ; không có video outbox hoặc ghi hình. Chưa đóng gói lại exe.
 
 Nhánh `feat/device-observation` (A1, 13/11/2026) phân biệt hiệu chỉnh/chưa đủ mẫu/mất camera, gửi quan sát còn mới qua Socket.IO sẵn có và hiển thị UNKNOWN nếu quá 3 giây không nhận trạng thái engine. Kết nối lại vẫn hiệu chỉnh và giữ outbox như trước. Không đổi model hoặc telemetry v1.5; backend/web phải cùng hỗ trợ luồng mới. Có kiểm video giả, Qt offscreen và mock; chưa kiểm webcam, driver treo hoặc exe mới.
 
@@ -23,7 +23,9 @@ Nhánh `feat/shoulder-elevation`: nhánh vai thêm đặc trưng `shoulder_raise
 ## Desktop App
 
 Mở bằng nhấp đúp `MoUngDung.vbs`, hoặc `posture_model/dist/PostureMonitor/PostureMonitor.exe`
-khi đã build. Lần đầu chọn camera và máy chủ trên giao diện; những lần sau app nhớ lựa chọn.
+khi đã build. Lần đầu chọn và kiểm tra hình từ camera hông, sau đó thêm hoặc bỏ qua camera trước.
+Ngồi thẳng theo hướng dẫn hiệu chỉnh để bắt đầu theo dõi tại máy. Những lần sau app dùng camera đã lưu.
+Chọn **Thiết lập lại camera** khi đổi máy hoặc chỗ ngồi. Máy chủ, chia sẻ hình, IoT và nghiên cứu nằm trong **Cài đặt**.
 Xem [cách dùng/build](api_handover/desktop-app.md) và [kế hoạch tiếp theo](api_handover/desktop-next-steps.md).
 
 Đặt biến môi trường `POSTURE_DASHBOARD_URL` bằng địa chỉ HTTPS của Dashboard để màn đăng nhập có nút **Tạo tài khoản** và **Quên mật khẩu**. Hai nút mở Dashboard trên trình duyệt mặc định. Xác minh email hoặc đặt lại mật khẩu xong, quay lại Desktop App để đăng nhập.

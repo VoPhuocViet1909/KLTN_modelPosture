@@ -471,8 +471,7 @@ def _dialog(tmp_path, monkeypatch, iot=None):
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(iot_config, "PATH", str(tmp_path / "iot_config.json"))
     monkeypatch.setattr(setup, "preferences", lambda: QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat))
-    d = setup.SetupDialog("1", "0", "http://localhost:8080", iot=iot)
-    d.front.setCurrentText("-1")
+    d = setup.SettingsDialog("http://localhost:8080", iot=iot)
     return d
 
 
@@ -497,7 +496,7 @@ def test_setup_dialog_saves_iot_config_and_applies_live(tmp_path, monkeypatch):
     d.iot_mute.setChecked(False)
     d.save()
     try:
-        assert d.result_values is not None
+        assert d.server_value is not None
         saved = iot_config.load()
         assert saved["enabled"] and saved["url"] == dev.url and saved["key"] == "abc" and saved["mute_pc_beep"] is False
         assert iot.enabled and iot.cfg["url"] == dev.url             # áp dụng ngay, không cần khởi động lại
@@ -508,19 +507,21 @@ def test_setup_dialog_saves_iot_config_and_applies_live(tmp_path, monkeypatch):
 
 def test_setup_dialog_rejects_bad_iot_url(tmp_path, monkeypatch):
     d = _dialog(tmp_path, monkeypatch)
+    d.iot_enabled.setChecked(True)
     d.iot_url.setText("ftp://thiet-bi")
     d.save()
-    assert d.result_values is None and "http://192.168.1.20" in d.error.text()
+    assert d.server_value is None and "http://192.168.1.20" in d.error.text()
     assert not (tmp_path / "iot_config.json").exists()
 
 
 def test_setup_dialog_test_button_plays_test_and_shows_status(tmp_path, monkeypatch):
     dev = FakeDevice()
     d = _dialog(tmp_path, monkeypatch)
+    d.iot_enabled.setChecked(True)
     d.iot_url.setText(dev.url)
     d.iot_test.click()
     try:
-        assert not d.iot_test.isEnabled() or d.iot_task is not None
+        assert not d.iot_test.isEnabled()
         assert _pump(lambda: "Đã gửi âm thử" in d.iot_dot.text.text())
         assert "v1.1.1 · -55 dBm" in d.iot_dot.text.text()
         assert ("GET", "/alert?type=TEST") in [(r[0], r[1]) for r in dev.requests]
@@ -531,6 +532,7 @@ def test_setup_dialog_test_button_plays_test_and_shows_status(tmp_path, monkeypa
 
 def test_setup_dialog_test_button_offline_shows_text_not_popup(tmp_path, monkeypatch):
     d = _dialog(tmp_path, monkeypatch)
+    d.iot_enabled.setChecked(True)
     d.iot_url.setText(closed_url())
     d.iot_test.click()
     assert _pump(lambda: "Không kết nối được" in d.iot_dot.text.text())

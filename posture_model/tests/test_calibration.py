@@ -146,7 +146,7 @@ def test_cam_hong_den_khong_co_tin_hieu():
 def test_thieu_vai_cam_laptop():
     res = run(samples(front=0.3, dist_px=100), front=True)
     assert not res["ok"] and codes(res) == ["SHOULDERS_NOT_VISIBLE"]
-    assert "Bỏ qua camera laptop" in res["reasons"][0]["message"]
+    assert "để cả hai vai nằm trong khung" in res["reasons"][0]["message"]
     assert run(samples(front=0.3, dist_px=100), front=False)["ok"] is True      # đã bỏ qua cam laptop -> không xét vai
 
 

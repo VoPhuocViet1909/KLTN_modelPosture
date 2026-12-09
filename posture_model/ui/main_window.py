@@ -48,6 +48,8 @@ class MainWindow(QMainWindow):
     recalibrateRequested = Signal()
     skipFrontRequested = Signal()
     setupRequested = Signal()
+    settingsRequested = Signal()
+    retryCameraRequested = Signal()
     streamRequested = Signal(object)
     progressRequested = Signal()
     telemetryRequested = Signal()
@@ -75,10 +77,16 @@ class MainWindow(QMainWindow):
         outer.addWidget(brand)
         self.stack = QStackedWidget()
         outer.addWidget(self.stack)
-        self.btn_setup = QPushButton("Thiết lập camera và máy chủ")
+        actions = QHBoxLayout()
+        self.btn_setup = QPushButton("Thiết lập lại camera")
         self.btn_setup.setMinimumHeight(44)
         self.btn_setup.clicked.connect(self.setupRequested)
-        outer.addWidget(self.btn_setup)
+        self.btn_settings = QPushButton("Cài đặt")
+        self.btn_settings.setMinimumHeight(44)
+        self.btn_settings.clicked.connect(self.settingsRequested)
+        actions.addWidget(self.btn_setup, 1)
+        actions.addWidget(self.btn_settings)
+        outer.addLayout(actions)
 
         self.login = LoginView()
         self.stack.addWidget(self.login)
@@ -107,7 +115,7 @@ class MainWindow(QMainWindow):
         pl = QVBoxLayout(run_page)
         pl.setContentsMargins(0, 0, 0, 0)
         pl.setSpacing(8)
-        self.plumb = PlumbLine(190)
+        self.plumb = PlumbLine(128)
         pl.addWidget(self.plumb, 0, Qt.AlignHCenter)
         self.badge = StateBadge()
         pl.addWidget(self.badge)
@@ -117,12 +125,15 @@ class MainWindow(QMainWindow):
         self.hint.setAlignment(Qt.AlignCenter)
         self.hint.setWordWrap(True)
         pl.addWidget(self.hint)
+        self.btn_retry = QPushButton("Thử lại camera")
+        self.btn_retry.setMinimumHeight(44)
+        self.btn_retry.clicked.connect(self.retryCameraRequested)
+        pl.addWidget(self.btn_retry)
         self.btn_recal = QPushButton("Hiệu chỉnh lại")
         self.btn_recal.setObjectName("link")
         self.btn_recal.setToolTip("Ngồi thẳng và đo lại tư thế chuẩn")
         self.btn_recal.clicked.connect(self.recalibrateRequested)
         pl.addWidget(self.btn_recal, 0, Qt.AlignHCenter)
-        pl.addStretch(1)
 
         stats = QGridLayout()
         stats.setHorizontalSpacing(16)
@@ -148,6 +159,7 @@ class MainWindow(QMainWindow):
         self.front_note.setObjectName("note")
         self.front_note.setWordWrap(True)
         pl.addWidget(self.front_note)
+        pl.addStretch(1)
         self.panel_stack.addWidget(run_page)           # 0: đang theo dõi
         self.panel_stack.addWidget(self.calib_view)    # 1: hiệu chỉnh
         outer.addWidget(panel, 1)
@@ -180,21 +192,33 @@ class MainWindow(QMainWindow):
         self.btn_cam.clicked.connect(self.cameraRequested)
         bottom.addWidget(self.btn_cam, 0, Qt.AlignBottom)
         outer.addLayout(bottom)
+        tools = QPushButton("Công cụ")
+        tools.setCheckable(True)
+        tools.setObjectName("link")
+        tools.setMinimumHeight(44)
+        outer.addWidget(tools, 0, Qt.AlignLeft)
+        tool_panel = QWidget()
+        tool_panel.hide()
+        tools.toggled.connect(tool_panel.setVisible)
+        tool_layout = QVBoxLayout(tool_panel)
+        tool_layout.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(tool_panel)
         self.btn_progress = QPushButton('Nghỉ và phản hồi')
         self.btn_progress.setMinimumHeight(44)
         self.btn_progress.clicked.connect(self.progressRequested)
-        outer.addWidget(self.btn_progress)
+        tool_layout.addWidget(self.btn_progress)
         self.btn_telemetry = QPushButton('Dữ liệu trên máy')
         self.btn_telemetry.setMinimumHeight(44)
         self.btn_telemetry.clicked.connect(self.telemetryRequested)
-        outer.addWidget(self.btn_telemetry)
+        tool_layout.addWidget(self.btn_telemetry)
         self.btn_workspace = QPushButton('Vị trí làm việc')
         self.btn_workspace.setMinimumHeight(44)
         self.btn_workspace.clicked.connect(self.workspaceRequested)
-        outer.addWidget(self.btn_workspace)
-        share = QFrame()
-        share.setObjectName("panel")
-        sl = QVBoxLayout(share)
+        tool_layout.addWidget(self.btn_workspace)
+        self.share = QFrame(self)
+        self.share.hide()
+        self.share.setObjectName("panel")
+        sl = QVBoxLayout(self.share)
         sl.setContentsMargins(16, 16, 16, 16)
         label = QLabel("Chia sẻ camera lên web")
         label.setObjectName("sectionTitle")
@@ -231,7 +255,6 @@ class MainWindow(QMainWindow):
         privacy.setObjectName("note")
         privacy.setWordWrap(True)
         sl.addWidget(privacy)
-        outer.addWidget(share)
         self.set_stream({}, False)
         self.set_account(None)
         return page
@@ -298,12 +321,18 @@ class MainWindow(QMainWindow):
         self.plumb.set_state(st if st in ("GOOD", "BAD", "AWAY", "OFFLINE") else None)
         self.badge.set_state(st)
         calibrating = st == "CALIBRATING"
+        self.btn_retry.setVisible(st == "CAMERA_LOST" or bool(s.get("cameraRetry")))
         self.panel_stack.setCurrentIndex(1 if calibrating else 0)
         if calibrating:
             self.calib_view.update_view(s.get("calib"), s.get("calibLeft", 0), self._calib_seconds(s))
         skipped = bool(s.get("frontSkipped"))
-        self.front_note.setText("Camera trước đã bỏ qua. Chưa đo lệch vai và khoảng cách." if skipped else "")
-        self.front_note.setVisible(skipped)
+        if skipped:
+            self.front_note.setText("Camera trước đã bỏ qua. Chưa đo lệch vai và khoảng cách.")
+        elif (s.get("stream") or {}).get("frontAvailable"):
+            self.front_note.setText("Camera trước đang dùng để đo vai và khoảng cách.")
+        else:
+            self.front_note.clear()
+        self.front_note.setVisible(bool(self.front_note.text()))
         notice_status = {"NECK_TRUNK": "neck", "SHOULDER_TILT": "tilt", "TOO_CLOSE": "distance"}
         notice_metric = notice_status.get(getattr(self, "_notice_type", None))
         if notice_metric and (st != "BAD" or s.get(notice_metric) not in BAD_STATES):
@@ -315,7 +344,7 @@ class MainWindow(QMainWindow):
         elif st == 'UNKNOWN':
             self.hint.setText('Đang chờ đủ mẫu hợp lệ. Giữ người trong khung camera và kiểm tra góc nhìn.')
         elif st == 'CAMERA_LOST':
-            self.hint.setText('Kiểm tra camera rồi chọn Kết nối lại / chọn camera.')
+            self.hint.setText('Kiểm tra camera rồi chọn Thử lại camera hoặc Thiết lập lại camera.')
         elif st == "BAD":
             self.hint.setText("\n\n".join(f"{title}\n{tip}" for title, tip in posture_issues(s)))
         else:
@@ -337,6 +366,7 @@ class MainWindow(QMainWindow):
             self.config_status.setText(self.config_status.text() + '\n' + info['notificationStatus'])
         if info and info.get('workspaceStatus'):
             self.config_status.setText(self.config_status.text() + '\n' + info['workspaceStatus'])
+        self.config_status.setVisible(bool(self.config_status.text()))
 
     def show_notice(self, alert_type, title, body):
         self._notice_type = alert_type
