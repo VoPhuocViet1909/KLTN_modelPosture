@@ -36,7 +36,7 @@ class FakeDevice:
                 if dev.key and self.headers.get("X-Device-Key") != dev.key:
                     code, out = 401, {"ok": False, "error": "BAD_KEY"}
                 elif self.path == "/ping":
-                    code, out = 200, {"ok": True, "fw": "1.1.1", "rssi": -55}
+                    code, out = 200, {"ok": True, "fw": "1.1.1", "rssi": -55, "volume": 45}
                 else:
                     code, out = 200, {"ok": True}
                 data = json.dumps(out).encode()
@@ -303,6 +303,54 @@ def test_sound_config_sent_when_device_connects(tmp_path):
         dev.close()
 
 
+def test_volume_sent_with_sound_when_device_connects(tmp_path):
+    dev = FakeDevice()
+    n = make(dev.url, tmp_path, app_cfg={"notify_sound": True}, volume=30)
+    try:
+        n.on_event(ev("ALERT_STARTED"))
+        assert wait_for(lambda: dev.posted("/config"))
+        assert dev.posted("/config")[0][2] == dict(soundOn=True, volume=30)
+    finally:
+        n.close()
+        dev.close()
+
+
+def test_apply_sends_volume_only_when_changed_and_enabled(tmp_path):
+    dev = FakeDevice()
+    n = make(dev.url, tmp_path)                                      # chưa đặt âm lượng: lúc nối không gửi /config
+    try:
+        n.on_event(ev("ALERT_STARTED"))
+        assert wait_for(lambda: n.connected)
+        assert not dev.posted("/config")
+        n.apply(dict(enabled=True, url=dev.url, volume=70))
+        assert wait_for(lambda: dev.posted("/config"))
+        n.apply(dict(enabled=True, url=dev.url, volume=70))          # không đổi: không gửi lại
+        n.apply(dict(enabled=False, url=dev.url, volume=20))         # tắt: không gửi
+        time.sleep(0.3)
+        assert [r[2] for r in dev.posted("/config")] == [dict(volume=70)]
+    finally:
+        n.close()
+        dev.close()
+
+
+def test_probe_sets_volume_before_test(tmp_path):
+    dev = FakeDevice()
+    try:
+        r = iot_notifier.probe(dev.url, test=True, volume=25)
+        assert r["ok"] and r["tested"] and r["info"]["volume"] == 45
+        calls = [(q[0], q[1]) for q in dev.requests]
+        assert calls[:3] == [("POST", "/config"), ("GET", "/alert?type=TEST"), ("GET", "/ping")]
+        assert dev.posted("/config")[0][2] == dict(volume=25)
+        assert iot_notifier.probe(closed_url(), volume=25, timeout=0.3)["error"] == "UNREACHABLE"
+    finally:
+        dev.close()
+    bad = FakeDevice(key="k")
+    try:
+        assert iot_notifier.probe(bad.url, key="sai", volume=25)["error"] == "BAD_KEY"
+    finally:
+        bad.close()
+
+
 def test_close_sends_offline_and_stops_thread(tmp_path):
     dev = FakeDevice()
     n = make(dev.url, tmp_path)
@@ -397,6 +445,10 @@ def test_config_defaults_and_cleaning(tmp_path):
     assert c["enabled"] is False and c["url"] == "http://posture-esp32.local" and c["key"] == "k"
     assert c["timeout_sec"] == 1.0 and "lạ" not in c
     assert iot_config.clean(dict(url="ftp://x"))["url"] == "http://192.168.1.20"
+    assert d["volume"] is None
+    assert iot_config.clean(dict(volume=35))["volume"] == 35
+    for bad in (-1, 101, 50.5, "50", True):
+        assert iot_config.clean(dict(volume=bad))["volume"] is None
 
 
 def test_config_save_roundtrip(tmp_path):
@@ -525,6 +577,27 @@ def test_setup_dialog_test_button_plays_test_and_shows_status(tmp_path, monkeypa
         assert "v1.1.1 · -55 dBm" in d.iot_dot.text.text()
         assert ("GET", "/alert?type=TEST") in [(r[0], r[1]) for r in dev.requests]
         assert _pump(lambda: d.iot_test.isEnabled())
+    finally:
+        dev.close()
+
+
+def test_setup_dialog_volume_follows_device_until_user_moves_it(tmp_path, monkeypatch):
+    dev = FakeDevice()
+    d = _dialog(tmp_path, monkeypatch)
+    d.iot_url.setText(dev.url)
+    try:
+        assert d.iot_volume.value() == 60 and d.iot_volume_label.text() == "60%"
+        d.iot_test.click()                                           # chưa chỉnh: Thử không gửi /config, lấy mức từ /ping
+        assert _pump(lambda: d.iot_volume.value() == 45 and d.iot_test.isEnabled())
+        assert not dev.posted("/config") and d.iot_values()["volume"] is None
+        d.iot_enabled.setChecked(True)
+        d.iot_volume.setValue(80)
+        d.iot_volume_released()                                      # thả thanh kéo: đặt 80 rồi phát âm thử
+        assert _pump(lambda: dev.posted("/config") and d.iot_test.isEnabled())
+        assert dev.posted("/config")[0][2] == dict(volume=80)
+        assert d.iot_volume.value() == 80 and d.iot_values()["volume"] == 80
+        d.save()
+        assert iot_config.load()["volume"] == 80
     finally:
         dev.close()
 

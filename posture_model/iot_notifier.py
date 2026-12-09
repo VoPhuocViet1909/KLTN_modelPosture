@@ -225,10 +225,13 @@ class IotNotifier:
     def apply(self, cfg):
         """Áp cấu hình mới ngay (từ giao diện), không cần khởi động lại."""
         try:
+            old_volume = self.cfg["volume"]
             self.cfg = cfg = iot_config.clean(cfg)
             self.client.configure(cfg["url"], cfg["key"], cfg["timeout_sec"], cfg["heartbeat_sec"])
             if cfg["enabled"]:
                 self.client.start()
+                if cfg["volume"] is not None and cfg["volume"] != old_volume:
+                    self.client.send("POST", "/config", dict(volume=cfg["volume"]))
             else:
                 self.client.stop(wait=0)          # không chờ: có thể đang gọi từ luồng giao diện
         except Exception:
@@ -295,9 +298,17 @@ class IotNotifier:
         self.client.send(method, path, body)
 
     def _on_connect(self):
-        """Chạy trong luồng nền khi thiết bị vừa nối (lại): gửi cấu hình tiếng và trạng thái gần nhất."""
+        """Chạy trong luồng nền khi thiết bị vừa nối (lại): gửi cấu hình tiếng và trạng thái gần nhất.
+        Bỏ qua khi vừa tắt thiết bị: kết quả ping đang bay lúc dừng có thể vẫn báo "vừa nối"."""
+        if not self.enabled:
+            return
+        body = {}
         if self.app_cfg is not None:
-            self.client.send("POST", "/config", dict(soundOn=bool(self.app_cfg["notify_sound"])))
+            body["soundOn"] = bool(self.app_cfg["notify_sound"])
+        if self.cfg["volume"] is not None:
+            body["volume"] = self.cfg["volume"]
+        if body:
+            self.client.send("POST", "/config", body)
         self._last_state = None                   # lần on_state kế tiếp gửi lại trạng thái
 
     def _count_alert(self):
@@ -313,10 +324,14 @@ class IotNotifier:
         return dict(state=state, sittingMin=sitting_min, alertsToday=n)
 
 
-def probe(url, key="", timeout=2.0, test=False):
-    """Kiểm tra thiết bị một lần (giao diện gọi trong luồng nền): GET /ping, tùy chọn phát âm thử trước.
-    Trả về dict(ok, tested, error, info). error = "" | "BAD_KEY" | "UNREACHABLE". Không ném lỗi."""
+def probe(url, key="", timeout=2.0, test=False, volume=None):
+    """Kiểm tra thiết bị một lần (giao diện gọi trong luồng nền): GET /ping, tùy chọn đặt âm lượng (0..100)
+    rồi phát âm thử trước. Trả về dict(ok, tested, error, info). error = "" | "BAD_KEY" | "UNREACHABLE". Không ném lỗi."""
     tested = False
+    if volume is not None:
+        status, _, _ = call(url, key, "POST", "/config", dict(volume=int(volume)), timeout=timeout)
+        if status != 200:
+            return dict(ok=False, tested=False, error="BAD_KEY" if status == 401 else "UNREACHABLE", info={})
     if test:
         status, _, _ = call(url, key, "GET", "/alert?type=TEST", timeout=timeout)
         tested = status == 200

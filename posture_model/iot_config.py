@@ -24,6 +24,7 @@ DEFAULTS = {
     "timeout_sec": 1.0,
     "heartbeat_sec": 15,
     "status_every_sec": 60,
+    "volume": None,          # 0..100; None = giữ âm lượng đang lưu trên thiết bị
 }
 
 
@@ -64,6 +65,8 @@ def clean(raw):
     cfg["timeout_sec"] = _number(raw.get("timeout_sec"), DEFAULTS["timeout_sec"], 0.1, 10, float)
     cfg["heartbeat_sec"] = _number(raw.get("heartbeat_sec"), DEFAULTS["heartbeat_sec"], 1, 3600, float)
     cfg["status_every_sec"] = _number(raw.get("status_every_sec"), DEFAULTS["status_every_sec"], 1, 3600, float)
+    vol = raw.get("volume")
+    cfg["volume"] = vol if isinstance(vol, int) and not isinstance(vol, bool) and 0 <= vol <= 100 else None
     return cfg
 
 

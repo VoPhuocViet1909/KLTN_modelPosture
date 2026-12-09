@@ -77,6 +77,7 @@
     "url": "Địa chỉ thiết bị",
     "key": "Khóa thiết bị",
     "key_hint": "Để trống nếu thiết bị chưa đặt khóa",
+    "volume": "Âm lượng thiết bị",
     "mute_pc": "Tắt tiếng bíp trên máy tính khi có thiết bị",
     "test": "Thử",
     "testing": "Đang thử…",
