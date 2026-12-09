@@ -171,7 +171,7 @@ vẫn ở `AlertTracker`/`Reminders`; thiết bị chỉ hiển thị và phát 
 header `X-Device-Key`) là cố định, xem `TaiLieu/KeHoach_IoT_ThongBao.md` mục 2. Chỉ dùng thư viện chuẩn (`urllib`, `threading`, `queue`).
 
 **Cấu hình.** File riêng `posture_model/iot_config.json` (chỉ ở máy, **không commit** vì có khóa; mẫu: `iot_config.example.json`). Không nằm trong
-`app_config.json` nên không đổi `config.schema.json`. Sửa tay hoặc trong màn Thiết lập (mục "Thiết bị IoT"), có hiệu lực ngay, không cần khởi động lại.
+`app_config.json` nên không đổi `config.schema.json`. Sửa tay hoặc lưu tại **Cài đặt → IoT**. Thay đổi qua giao diện có hiệu lực ngay.
 
 | Khóa | Mặc định | Ý nghĩa |
 | --- | --- | --- |
@@ -202,8 +202,15 @@ trạng thái chuyển xám, không có hộp thoại lỗi. Mỗi request ghi m
 **Tắt bíp trên máy.** Khi `iot.connected` (đã `GET /ping` được) và `mute_pc_beep`, `Notifier.__call__` (CLI) và `AppController._on_notice` (Qt)
 không bíp nữa; banner, toast, hộp thoại giữ nguyên.
 
-**Giao diện.** Màn Thiết lập có mục "Thiết bị IoT": công tắc bật, địa chỉ, khóa (ẩn ký tự), công tắc tắt bíp, nút **Thử** (`GET /alert?type=TEST`, kêu cả khi
+**Giao diện.** Tab **IoT** có công tắc bật, địa chỉ, khóa (ẩn ký tự), công tắc tắt bíp, nút **Thử** (`GET /alert?type=TEST`, kêu cả khi
 thiết bị đang tắt tiếng) và chấm trạng thái kèm "v1.1.1 · -55 dBm". CLI (`realtime_app.py`) tạo `IotNotifier` khi `iot_config.enabled`.
+
+### Khi ESP32 khởi động lại
+
+Trong Desktop, mở **Cài đặt → IoT → Hướng dẫn ESP32**, kể cả khi đang tắt gửi cảnh báo.
+
+1. **Cổng COM đổi.** Khi cần nạp firmware hoặc đọc log trên Windows, mở **Device Manager → Ports (COM & LPT)**. Rút rồi cắm lại ESP32 để nhận ra cổng vừa xuất hiện, rồi chọn cổng đó trong **Arduino IDE → Tools → Port**. Nếu không hiện, thử cáp USB có truyền dữ liệu. Cổng COM chỉ phục vụ kết nối USB. [Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/establish-serial-connection.html) · [Arduino IDE](https://support.arduino.cc/hc/en-us/articles/4406856349970-Select-board-and-port-in-Arduino-IDE) · [Kiểm tra cáp USB](https://support.arduino.cc/hc/en-us/articles/4412955149586-If-your-board-is-not-detected-by-Arduino-IDE)
+2. **Địa chỉ mạng đổi.** Xem IP của ESP32 trong danh sách thiết bị trên router hoặc trong Serial Monitor nếu firmware in IP sau khi kết nối Wi-Fi. Với máy tính và ESP32 trên cùng mạng nội bộ, bật gửi cảnh báo và nhập địa chỉ HTTP vào ô **Địa chỉ thiết bị**, ví dụ `http://192.168.1.20`. Nếu firmware dùng cổng HTTP riêng, thêm cổng đó sau IP theo dạng `http://IP:cổng`. Bấm **Thử**, rồi **Lưu cài đặt** khi có kết quả. Nếu có quyền cấu hình router, có thể đặt DHCP reservation cho ESP32 để router luôn cấp cùng một IP.
 
 ## Kiểm thử
 
