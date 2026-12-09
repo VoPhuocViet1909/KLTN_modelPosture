@@ -5,5 +5,6 @@
   "mute_pc_beep": true,
   "timeout_sec": 1.0,
   "heartbeat_sec": 15,
-  "status_every_sec": 60
+  "status_every_sec": 60,
+  "volume": null
 }

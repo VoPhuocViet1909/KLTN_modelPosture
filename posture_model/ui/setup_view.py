@@ -7,7 +7,7 @@ from PySide6.QtCore import QSettings, Qt, Slot
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QSizePolicy, QVBoxLayout, QWidget)
+                               QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
 import iot_config
 import research
@@ -214,6 +214,23 @@ class SetupDialog(QDialog):
         self.iot_key.setPlaceholderText(t["key_hint"])
         form.addRow(t["url"], self.iot_url)
         form.addRow(t["key"], self.iot_key)
+        # Âm lượng: None trong cấu hình = chưa chỉnh từ máy này, lấy theo /ping của thiết bị khi kiểm tra xong.
+        self.iot_volume_set = cfg["volume"] is not None
+        self.iot_volume = QSlider(Qt.Horizontal)
+        self.iot_volume.setRange(0, 100)
+        self.iot_volume.setSingleStep(5)
+        self.iot_volume.setPageStep(10)
+        self.iot_volume.setValue(cfg["volume"] if self.iot_volume_set else 60)
+        self.iot_volume.setAccessibleName(t["volume"])
+        self.iot_volume_label = QLabel()
+        self.iot_volume_label.setMinimumWidth(40)
+        self.iot_volume.valueChanged.connect(self.iot_volume_moved)     # chỉ khi người dùng kéo / bấm phím
+        self.iot_volume.sliderReleased.connect(self.iot_volume_released)
+        self.iot_volume_changed(self.iot_volume.value())
+        vol_row = QHBoxLayout()
+        vol_row.addWidget(self.iot_volume, 1)
+        vol_row.addWidget(self.iot_volume_label)
+        form.addRow(t["volume"], vol_row)
         lay.addLayout(form)
         self.iot_mute = QCheckBox(t["mute_pc"])
         self.iot_mute.setChecked(cfg["mute_pc_beep"])
@@ -282,8 +299,24 @@ class SetupDialog(QDialog):
             raise ValueError(labels()["iot"]["bad_url"])
         cfg = iot_config.load()                      # giữ timeout, chu kỳ... người dùng đã sửa tay trong file
         cfg.update(enabled=self.iot_enabled.isChecked(), url=norm, key=self.iot_key.text().strip(),
-                   mute_pc_beep=self.iot_mute.isChecked())
+                   mute_pc_beep=self.iot_mute.isChecked(),
+                   volume=self.iot_volume.value() if self.iot_volume_set else cfg["volume"])
         return cfg
+
+    @Slot(int)
+    def iot_volume_changed(self, value):
+        self.iot_volume_label.setText(f"{value}%")
+
+    @Slot(int)
+    def iot_volume_moved(self, value):
+        self.iot_volume_set = True
+        self.iot_volume_changed(value)
+
+    @Slot()
+    def iot_volume_released(self):
+        """Thả thanh kéo: đặt âm lượng trên thiết bị và phát âm thử để nghe mức mới."""
+        if self.iot_enabled.isChecked():
+            self.iot_probe(True)
 
     def iot_reset_status(self):
         if self.iot_task is None or not self.iot_task.isRunning():
@@ -301,7 +334,8 @@ class SetupDialog(QDialog):
             return
         self.iot_test.setEnabled(False)
         self.iot_test.setText(labels()["iot"]["testing"])
-        self.iot_task = Task(lambda: probe(cfg["url"], cfg["key"], test=test), self)
+        volume = cfg["volume"] if test else None             # chỉ đổi âm lượng khi người dùng bấm Thử / thả thanh kéo
+        self.iot_task = Task(lambda: probe(cfg["url"], cfg["key"], test=test, volume=volume), self)
         self.iot_task.done.connect(self.iot_show)
         self.iot_task.finished.connect(self.iot_probe_finished)
         self.iot_task.start()
@@ -312,6 +346,12 @@ class SetupDialog(QDialog):
         if r["ok"]:
             info = r["info"]
             detail = t["info"].format(fw="v" + str(info.get("fw", "?")), rssi=info.get("rssi", "?"))
+            vol = info.get("volume")
+            if not self.iot_volume_set and isinstance(vol, int) and 0 <= vol <= 100:
+                self.iot_volume.blockSignals(True)
+                self.iot_volume.setValue(vol)
+                self.iot_volume.blockSignals(False)
+                self.iot_volume_changed(vol)
             text = f"{t['tested'] if r['tested'] else t['connected']} · {detail}"
         else:
             text = t["bad_key"] if r["error"] == "BAD_KEY" else t["unreachable"]
