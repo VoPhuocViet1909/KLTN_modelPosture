@@ -194,6 +194,29 @@ def main():
             ctl.configure_devices()
         assert restarted[-1] == (auth, True) and ctl.auth is auth
         assert profiles.cameras(auth, machine_device_id(), None)["side"] == "3"
+        # Camera gõ trên dòng lệnh thắng hồ sơ cũ (10/12/2026: hồ sơ side=1/front=0 đè --side 0 --front 1).
+        started = []
+        session_auth = SimpleNamespace(base_url=auth.base_url, user_id=auth.user_id, email="a@b.c", name="A")
+        profiles.save_cameras(session_auth, machine_device_id(), None, "1", "0")
+        tips, ctl.notifier.tips = ctl.notifier.tips, None
+        with patch.dict(sys.modules, {"config_sync": SimpleNamespace(ConfigSync=lambda a: None)}), \
+                patch.object(ctl, "_run_engine", lambda o, *a: started.append((o.side, o.front))), \
+                patch.object(ctl, "_sync_commands", lambda: None), \
+                patch.object(ctl, "_user_outbox", lambda a: str(Path(tmp) / "outbox.db")), \
+                patch.object(ctl, "_research_db", lambda a: str(Path(tmp) / "research.db")):
+            ctl.opts = EngineOptions(side="0", front="1")
+            ctl.cli_cameras = False
+            AppController._start_session(ctl, session_auth, True)
+            assert started[-1] == ("1", "0")                                       # không có lệnh: theo hồ sơ
+            ctl.cli_cameras = True
+            AppController._start_session(ctl, session_auth, True)
+            assert started[-1] == ("0", "1")                                       # có lệnh: theo lệnh
+            saved = profiles.cameras(session_auth, machine_device_id(), None)
+            assert (saved["side"], saved["front"]) == ("0", "1")                   # và ghi lại hồ sơ
+            AppController._start_session(ctl, session_auth, True)                  # mở lại phiên (sau khi lưu thước)
+            assert started[-1] == ("0", "1")
+        ctl.notifier.tips = tips
+        ctl.cli_cameras = False
         ctl._leaving = True
         previous = ctl.window.hint.text()
         ctl._on_error("Lỗi cũ")

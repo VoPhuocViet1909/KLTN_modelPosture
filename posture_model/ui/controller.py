@@ -92,9 +92,12 @@ def make_store():
 
 
 class AppController(QObject):
-    def __init__(self, app: QApplication, opts: EngineOptions, store="auto", base_url=None, auto_resume=True):
+    def __init__(self, app: QApplication, opts: EngineOptions, store="auto", base_url=None, auto_resume=True,
+                 cli_cameras=False):
         super().__init__()
         self.app, self.opts, self.auto_resume = app, opts, auto_resume
+        # --side/--front gõ trên dòng lệnh: thắng hồ sơ camera đã lưu theo tài khoản (xem _start_session).
+        self.cli_cameras = cli_cameras
         apply_theme(app)
         app.setQuitOnLastWindowClosed(False)
         self.cfg, self.model_cfg = load_config(opts.config)
@@ -451,6 +454,10 @@ class AppController(QObject):
             profiles = self._workspace_profiles()
             selected = profiles.selection(auth, machine_device_id())
             cameras = profiles.cameras(auth, machine_device_id(), selected['workspaceId'])
+            # 10/12/2026: hồ sơ cũ side=1/front=0 đè lệnh --side 0 --front 1, mỗi lần mở phiên (cả sau khi lưu thước)
+            # camera hông lại thành webcam. Camera chọn trên dòng lệnh khác hồ sơ thì dùng lệnh và ghi lại hồ sơ.
+            if cameras and self.cli_cameras and (str(cameras['side']), str(cameras['front'])) != (str(opts.side), str(opts.front)):
+                cameras = None
             if cameras:
                 self.cfg.apply_profile(cameras['settings'])
                 opts = dataclasses.replace(opts, side=cameras['side'], front=cameras['front'])
