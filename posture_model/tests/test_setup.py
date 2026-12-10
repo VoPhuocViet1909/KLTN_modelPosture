@@ -52,10 +52,15 @@ def main():
         def release(self):
             self.closed = True
 
-    def snapshot(index):
+    def snapshot(index, capture=None):
         return capture_snapshot(index, Capture)
 
     capture_snapshot = camera_setup.snapshot
+    from recording import check_cams
+    from recording.capture import CamConfig
+    with patch.object(check_cams, "load_profile", lambda: {"side": CamConfig("MSMF", "MJPG", (1280, 720))}):
+        assert callable(camera_setup.profile_opener("side"))                   # xem trước giống engine
+        assert camera_setup.profile_opener("front") is None                    # vai trò chưa có profile: như cũ
     assert validate_server("http://127.0.0.1:8080/") == "http://127.0.0.1:8080"
     assert validate_server("") == ""
     for bad in ("http://host:bad", "file:///secret", "http://user:pass@host", "http://host/api"):

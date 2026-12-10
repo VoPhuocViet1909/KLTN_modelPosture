@@ -160,7 +160,7 @@ def main(mode):
         config = write_config(str(root / "app.json"), notify_sound=False, notify_popup=False, notify_toast=False)
         with (patch.object(app, "preferences", preferences),
               patch.object(camera_setup, "preferences", preferences),
-              patch.object(camera_setup, "snapshot", side_effect=lambda i: capture_snapshot(i, Webcam)),
+              patch.object(camera_setup, "snapshot", side_effect=lambda i, capture=None: capture_snapshot(i, Webcam)),
               patch.object(app, "CameraSetupDialog", AutomatedCameraDialog),
               patch.object(app, "AppController", Controller),
               patch.object(engine.PostureEngine, "_open_role", lambda self, _source, role: Webcam(int(role == "front"))),
