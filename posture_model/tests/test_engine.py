@@ -212,7 +212,7 @@ def test_front_open_failure_is_explicit_and_releases_both():
         assert len(opened) == 2 and all(c.closed for c in opened)
 
 
-def test_open_role_uses_cam_profile_then_falls_back():
+def test_open_role_keeps_cam_profile_backend():
     from recording import capture
     from recording.capture import CamConfig
     with tempfile.TemporaryDirectory() as d:
@@ -232,7 +232,8 @@ def test_open_role_uses_cam_profile_then_falls_back():
             assert isinstance(eng._open_role("1", "side"), Cap) and got == [(1, cfg)] and not legacy
             assert eng._open_role("0", "front") == "legacy" and legacy == ["0"]   # role không có trong profile
             capture.open_camera = lambda v, c: Cap(False)
-            assert eng._open_role("1", "side") == "legacy"                        # profile mở lỗi: về cách cũ
+            failed = eng._open_role("1", "side")                                  # profile mở lỗi: không đổi backend
+            assert isinstance(failed, Cap) and not failed.isOpened() and legacy == ["0"]
         finally:
             capture.open_camera = orig
 

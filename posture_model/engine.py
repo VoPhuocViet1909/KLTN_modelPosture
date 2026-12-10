@@ -358,14 +358,15 @@ class PostureEngine:
             return {}
 
     def _open_role(self, v, role):
-        """Mở camera theo profile của máy (backend/MJPG/cỡ hình) nếu có; không có hoặc mở lỗi thì quay về _open_cam."""
+        """Mở camera theo profile của máy (backend/MJPG/cỡ hình) nếu có, không có thì dùng _open_cam.
+
+        Profile mở lỗi thì trả về capture chưa mở (engine báo lỗi rõ) chứ không quay về _open_cam: _open_cam thử DSHOW
+        trước, mà số camera ở DSHOW khác MSMF nên camera hông sẽ âm thầm thành webcam laptop (lỗi 10/12/2026).
+        """
         cfg = self._cam_profile().get(role)
         if cfg is not None and str(v).lstrip("-").isdigit():
             from recording.capture import open_camera
-            c = open_camera(int(v), cfg)
-            if c.isOpened():
-                return c
-            c.release()
+            return open_camera(int(v), cfg)
         return self._open_cam(v)
 
     def _setup(self):
@@ -381,7 +382,8 @@ class PostureEngine:
         is_off = lambda v: (int(v) if str(v).lstrip("-").isdigit() else v) == -1
         self.cap_s = cv2.VideoCapture(o.side_video) if self.use_video else self._open_role(o.side, "side")
         if not self.cap_s.isOpened():
-            raise EngineError("Không mở được camera hông. Kiểm tra dây cắm, quyền camera và đóng ứng dụng đang dùng camera.")
+            raise EngineError("Không mở được camera hông. Nếu dùng iPhone qua Iriun, mở Iriun và chờ có hình rồi thử lại; "
+                              "kiểm tra dây cắm, quyền camera và đóng ứng dụng đang dùng camera.")
         self.cap_f = None
         camera_before = None
         if o.front_video or (not self.use_video and not is_off(o.front)):
