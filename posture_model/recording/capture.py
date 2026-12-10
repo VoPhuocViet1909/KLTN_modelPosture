@@ -15,6 +15,7 @@ import cv2
 
 FPS = 30
 SIZE = (1280, 720)
+FIRST_FRAME_SEC = 15.0     # thời hạn chờ khung đầu khi mở camera
 
 
 def _is_index(spec):
@@ -56,7 +57,10 @@ def _try_open(v, backend, cfg, fps):
     c.set(cv2.CAP_PROP_FRAME_HEIGHT, cfg.size[1])
     c.set(cv2.CAP_PROP_FPS, fps)
     c.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-    for _ in range(15):                                                  # bỏ vài khung đầu (camera đang lấy sáng)
+    # Chờ khung đầu theo thời hạn chứ không theo số lần đọc: đo 10/12/2026 trên máy Việt, Iriun MSMF MJPG 1280x720
+    # ra khung sau 1,9 s, webcam laptop MSMF MJPG 640x480 sau 4,9–8,9 s; 15 lần đọc (~1,5 s) làm rớt sang backend khác.
+    deadline = time.monotonic() + FIRST_FRAME_SEC
+    while time.monotonic() < deadline:
         ok, fr = c.read()
         if ok and fr is not None:
             return c
@@ -66,16 +70,20 @@ def _try_open(v, backend, cfg, fps):
 
 
 def open_camera(spec, cfg=None, fps=FPS):
-    """spec: số (chỉ số camera) hoặc đường dẫn file video. cfg: CamConfig (mặc định MJPG + DSHOW trước, 1280x720)."""
+    """spec: số (chỉ số camera) hoặc đường dẫn file video. cfg: CamConfig (mặc định MJPG + DSHOW trước, 1280x720).
+
+    cfg.backend đã ghim (cam_profile.json) thì chỉ mở bằng backend đó: thứ tự số camera khác nhau giữa các backend
+    (máy Việt: MSMF 0 = Iriun, DSHOW 0 = webcam laptop), đổi backend sẽ mở nhầm camera. Mở lỗi trả capture chưa mở.
+    """
     cfg = cfg or CamConfig()
     if not _is_index(spec):
         return cv2.VideoCapture(str(spec))
     v = int(spec)
-    for backend in ((cfg.backend,) if cfg.backend else ()) + tuple(b for b in cfg.order if b != cfg.backend):
+    for backend in (cfg.backend,) if cfg.backend else cfg.order:
         c = _try_open(v, backend, cfg, fps)
         if c is not None:
             return c
-    return cv2.VideoCapture(v)
+    return cv2.VideoCapture() if cfg.backend else cv2.VideoCapture(v)
 
 
 def opener_for(cfg):

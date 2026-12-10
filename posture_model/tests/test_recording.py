@@ -471,6 +471,22 @@ def test_check_cams_logic_and_run():
     assert cfgs["front"].size == (640, 480) and cfgs["side"].size == (1280, 720) and cfgs["side"].fourcc == "MJPG"
 
 
+
+def test_open_camera_keeps_pinned_backend():
+    """Profile đã ghim backend thì không đổi sang backend khác: số camera mỗi backend khác nhau (lỗi 10/12/2026)."""
+    from recording import capture
+    from recording.capture import CamConfig
+    tried, orig = [], capture._try_open
+    try:
+        capture._try_open = lambda v, backend, cfg, fps: tried.append((v, backend)) or None
+        c = capture.open_camera(0, CamConfig("MSMF", "MJPG", (1280, 720)))
+        assert not c.isOpened() and tried == [(0, "MSMF")], tried
+        tried.clear()
+        capture.open_camera(5, CamConfig(None, "MJPG", (1280, 720)))          # chưa ghim: vẫn thử lần lượt
+        assert [b for _, b in tried] == ["DSHOW", "MSMF", "ANY"], tried
+    finally:
+        capture._try_open = orig
+
 def test_low_fps_warning():
     out = tempfile.mkdtemp(prefix="rec_")
     sess = stop = None
