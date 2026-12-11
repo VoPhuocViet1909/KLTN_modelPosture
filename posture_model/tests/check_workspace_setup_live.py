@@ -71,7 +71,7 @@ def install_replay(clip, bad_pose):
     engine.PoseDetector = Pose
     engine.PostureEngine._open_role = lambda self, source, role: ReplayCamera(clip)
     snapshot = camera_setup.snapshot
-    camera_setup.snapshot = lambda index: snapshot(index, capture=lambda index: ReplayCamera(clip))
+    camera_setup.snapshot = lambda index, capture=None: snapshot(index, capture=lambda index: ReplayCamera(clip))
 
 
 def main():

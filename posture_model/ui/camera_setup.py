@@ -25,6 +25,21 @@ def camera_index(text):
     return int(text)
 
 
+def profile_opener(role):
+    """Hàm mở camera giống engine (recording/cam_profile.json của vai trò); None nếu máy chưa có profile.
+
+    10/12/2026: xem trước bằng DSHOW nhưng engine mở bằng MSMF theo profile, mà số camera hai backend khác nhau
+    (máy Việt: DSHOW 1 = Iriun, MSMF 1 = webcam) nên chọn đúng hình vẫn bị đảo camera sau bước thiết lập/thước.
+    """
+    try:
+        from recording.capture import opener_for
+        from recording.check_cams import load_profile
+        cfg = load_profile().get(role)
+    except Exception:                                    # thiếu gói recording hoặc profile hỏng: xem trước như cũ
+        return None
+    return opener_for(cfg) if cfg is not None else None
+
+
 def snapshot(index, capture=None):
     if capture is None:
         backends = (cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY) if os.name == "nt" else (cv2.CAP_ANY,)
@@ -253,7 +268,8 @@ class CameraSetupDialog(QDialog):
         self.check.setText("Đang lấy hình…")
         for widget in (self.side, self.front, self.back, self.check, self.next, self.skip):
             widget.setEnabled(False)
-        self.task = Task(lambda: (key, snapshot(index)), self)
+        opener = profile_opener("front" if self.stage == self.SELECT_FRONT else "side")
+        self.task = Task(lambda: (key, snapshot(index, opener)), self)
         self.task.done.connect(self.preview_done)
         self.task.failed.connect(self.preview_failed)
         self.task.finished.connect(self.preview_finished)

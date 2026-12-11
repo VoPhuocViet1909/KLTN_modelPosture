@@ -64,7 +64,7 @@ def main(argv=None):
     opts = EngineOptions(side=side, front=front, side_video=a.side_video, front_video=a.front_video,
                          config=a.config, events=a.events, metrics_out=a.metrics_out, outbox=a.outbox,
                          no_face=a.no_face, max_sec=a.max_sec, distance_choice=distance_choice)
-    ctl = AppController(app, opts, base_url=server)
+    ctl = AppController(app, opts, base_url=server, cli_cameras=a.side is not None or a.front is not None)
     ctl.start(local_by_default=first_run or (configured and automatic and a.api_base_url is None))
     code = app.exec()
     # Finalize Qt before Python tears down controller/widget reference cycles.
