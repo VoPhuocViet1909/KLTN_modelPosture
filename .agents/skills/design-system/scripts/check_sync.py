@@ -10,7 +10,11 @@ def check(web, desktop):
     for name in ('SKILL.md', 'scripts/check_sync.py'):
         assert (web / skill / name).read_bytes() == (desktop / skill / name).read_bytes(), f'Skill differs: {name}'
     css = (web / 'src/index.css').read_text(encoding='utf-8')
-    colors = dict(re.findall(r'--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})', css))
+    # Desktop shares the Dashboard's light palette. Web-only overrides live in .dark.
+    stylesheet = re.sub(r'/\*.*?\*/', '', css, flags=re.DOTALL)
+    light_palette = re.search(r'^\s*:root\s*\{([^{}]*)\}', stylesheet, flags=re.MULTILINE)
+    assert light_palette, 'Missing Dashboard :root palette'
+    colors = dict(re.findall(r'--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})(?=\s*;)', light_palette[1]))
     ui = desktop / 'posture_model/ui'
     tokens = json.loads((ui / 'design_tokens.json').read_text(encoding='utf-8'))
     for key, value in tokens['colors'].items():
