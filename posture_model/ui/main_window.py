@@ -43,6 +43,7 @@ def fmt_duration(sec):
 class MainWindow(QMainWindow):
     cameraRequested = Signal()
     loginClicked = Signal()                      # link "Đăng nhập" ở chế độ không đăng nhập
+    logoutRequested = Signal()
     recalibrateRequested = Signal()
     distanceRulerRequested = Signal()
     skipFrontRequested = Signal()
@@ -206,10 +207,17 @@ class MainWindow(QMainWindow):
         self.conn.text.setWordWrap(True)
         left.addWidget(self.conn)
         self.account = QLabel("")
+        self.account.setTextFormat(Qt.PlainText)
         self.account.setObjectName("note")
         self.account.setWordWrap(True)
         self.account.setIndent(20)
-        left.addWidget(self.account)
+        self.btn_logout = QPushButton("Đăng xuất")
+        self.btn_logout.setMinimumHeight(44)
+        self.btn_logout.clicked.connect(self.logoutRequested)
+        account_row = QHBoxLayout()
+        account_row.addWidget(self.account, 1)
+        account_row.addWidget(self.btn_logout)
+        left.addLayout(account_row)
         self.config_status = QLabel()
         self.config_status.setTextFormat(Qt.PlainText)
         self.config_status.setObjectName('note')
@@ -340,11 +348,16 @@ class MainWindow(QMainWindow):
     def on_login_page(self):
         return self.stack.currentIndex() == self.PAGE_LOGIN
 
-    def set_account(self, email):
-        """email = tài khoản đang dùng; None = chế độ không đăng nhập (hiện link 'Đăng nhập')."""
-        self.account.setVisible(bool(email))
-        self.account.setText(email or "")
-        self.btn_login.setVisible(not email)
+    def set_account(self, account):
+        """None là chế độ không đăng nhập."""
+        self.account.setVisible(account is not None)
+        self.account.setText("" if account is None else account or "Đã đăng nhập")
+        self.btn_logout.setVisible(account is not None)
+        self.btn_login.setVisible(account is None)
+
+    def set_logout_pending(self, pending):
+        self.btn_logout.setEnabled(not pending)
+        self.btn_logout.setText("Đang đăng xuất…" if pending else "Đăng xuất")
 
     # ---------------------------------------------------------------- cập nhật từ engine
     def set_state(self, s):

@@ -163,6 +163,7 @@ class AppController(QObject):
         self.notifier.notice.connect(self._on_notice)
         self.window.cameraRequested.connect(self.open_camera)
         self.window.loginClicked.connect(self.go_login)
+        self.window.logoutRequested.connect(self.confirm_logout)
         self.window.recalibrateRequested.connect(self.request_recalibrate)
         self.window.distanceRulerRequested.connect(self.open_distance_setup)
         self.window.skipFrontRequested.connect(self.request_skip_front)
@@ -351,6 +352,8 @@ class AppController(QObject):
         self._engine_error = None
         self.cfg.remote = {}                           # bỏ cấu hình máy chủ của tài khoản cũ
         self.window.show_login()
+        self.window.set_account(None)
+        self.window.set_logout_pending(False)
         self.window.set_state(dict(state="OFFLINE"))
         self.window.set_sync(None)
         self.window.set_stream({}, False)
@@ -477,7 +480,7 @@ class AppController(QObject):
             self.window.hint.setText('Chưa đọc được hồ sơ camera. Phiên này dùng cấu hình mặc định và đo lại; kiểm tra quyền đọc/ghi trên máy.')
         self._telemetry_path = opts.outbox
         self._run_engine(opts, auth, config_sync, "session")
-        self.window.set_account(auth.email or auth.name)
+        self.window.set_account(auth.email or auth.name or "")
         self._sync_commands()
 
     def _research_db(self, auth):
@@ -566,12 +569,32 @@ class AppController(QObject):
         poll.start()
 
     # ---------------------------------------------------------------- đăng xuất / hết phiên
-    def logout(self):
-        """Menu khay 'Đăng xuất': dừng engine (gửi nốt lô cuối), gọi /auth/logout, xóa keyring, về màn đăng nhập."""
+    def confirm_logout(self):
         if self.mode != "session" or self._leaving:
             return
         auth = self.auth
+        dialog = QMessageBox(self.window)
+        dialog.setWindowTitle("Đăng xuất")
+        dialog.setText("Đăng xuất khỏi tài khoản trên máy này?")
+        dialog.setInformativeText("Phiên theo dõi sẽ dừng. Dữ liệu chưa gửi vẫn được giữ trên máy.")
+        cancel = dialog.addButton("Hủy", QMessageBox.RejectRole)
+        confirm = dialog.addButton("Đăng xuất", QMessageBox.AcceptRole)
+        dialog.setDefaultButton(cancel)
+        dialog.setEscapeButton(cancel)
+        dialog.exec()
+        if dialog.clickedButton() == confirm and auth is self.auth:
+            self.logout()
+        dialog.deleteLater()
+
+    def logout(self):
+        """Dừng engine, thu hồi phiên, xóa thông tin đăng nhập và trở về màn đăng nhập."""
+        if self.mode != "session" or self._leaving:
+            return
+        self._leaving = True
+        auth = self.auth
         self.tray.act_logout.setEnabled(False)
+        self.window.set_logout_pending(True)
+        self.camera.hide()
 
         def after_stop():
             self._track(Task(lambda: login_service.logout(auth, self.store)),
