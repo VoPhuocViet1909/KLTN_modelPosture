@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -154,6 +155,7 @@ def main():
             ctl.start(local_by_default=True)
         assert restarted == ["local"]
         ctl.mode = "local"
+        assert ctl.window.btn_logout.isHidden()
 
         class AcceptedSetup:
             Accepted = 1
@@ -226,13 +228,48 @@ def main():
         previous = ctl.window.hint.text()
         ctl._on_error("Lỗi cũ")
         assert ctl.window.hint.text() == previous
+
+        # Đăng xuất từ cửa sổ chính, kể cả khi engine đã dừng và máy chủ không phản hồi.
+        ctl._leaving = False
+        ctl.tray.set_mode("session")
+        assert ctl.window.btn_logout.isVisible()
+        QTimer.singleShot(0, lambda: QTest.keyClick(app.activeModalWidget(), Qt.Key_Escape))
+        ctl.window.btn_logout.click()
+        assert ctl.auth is session_auth and not ctl._leaving
+        release = Event()
+        calls = []
+
+        def logout_offline():
+            calls.append("logout")
+            release.wait(5)
+            return False
+
+        session_auth.logout = logout_offline
+        ctl.store = SimpleNamespace(clear=lambda: calls.append("clear"))
+        QTimer.singleShot(0, lambda: next(
+            button for button in app.activeModalWidget().buttons() if button.text() == "Đăng xuất"
+        ).click())
+        ctl.window.btn_logout.click()
+        try:
+            assert ctl._leaving and not ctl.window.btn_logout.isEnabled()
+            assert ctl.window.btn_logout.text() == "Đang đăng xuất…" and not ctl.tray.act_logout.isEnabled()
+            ctl.logout()
+            wait_for(lambda: calls == ["logout"])
+        finally:
+            release.set()
+        wait_for(lambda: ctl.window.on_login_page())
+        assert calls == ["logout", "clear"] and ctl.auth is None
+        assert ctl.window.btn_logout.isHidden() and not ctl.tray.act_logout.isVisible()
+        ctl.tray.set_mode("session")
+        assert ctl.tray.act_logout.isEnabled()
+        ctl.tray.set_mode("login")
         ctl.app.aboutToQuit.disconnect(ctl._shutdown)
         ctl._shutdown()
         for widget in (dialog, dual, ruler, ctl.window, ctl.camera, ctl.tray, ctl.tray.menu):
             widget.deleteLater()
         ctl.deleteLater()
     app.shutdown()
-    print("PASS: side-only, dual, duplicate, preview failure and retry, retained selections, offline start and reconnect")
+    print("PASS: camera setup, saved selections, offline start and reconnect, window logout and cancellation")
 
 
 if __name__ == "__main__":

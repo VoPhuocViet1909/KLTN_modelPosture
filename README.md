@@ -26,6 +26,8 @@ Mở bằng nhấp đúp `MoUngDung.vbs`, hoặc `posture_model/dist/PostureMoni
 khi đã build. Lần đầu chọn và kiểm tra hình từ camera hông, sau đó thêm hoặc bỏ qua camera trước.
 Ngồi thẳng theo hướng dẫn hiệu chỉnh để bắt đầu theo dõi tại máy. Những lần sau app dùng camera đã lưu.
 Chọn **Thiết lập lại camera** khi đổi máy hoặc chỗ ngồi. Máy chủ, chia sẻ hình, IoT và nghiên cứu nằm trong **Cài đặt**.
+Để kết thúc phiên trên máy này, chọn **Đăng xuất** cạnh thông tin tài khoản trong cửa sổ theo dõi rồi xác nhận.
+Dữ liệu chưa gửi được giữ trên máy và có thể gửi tiếp khi đăng nhập lại cùng tài khoản và máy chủ.
 Xem [cách dùng/build](api_handover/desktop-app.md) và [kế hoạch tiếp theo](api_handover/desktop-next-steps.md).
 
 Đặt biến môi trường `POSTURE_DASHBOARD_URL` bằng địa chỉ HTTPS của Dashboard để màn đăng nhập có nút **Tạo tài khoản** và **Quên mật khẩu**. Hai nút mở Dashboard trên trình duyệt mặc định. Xác minh email hoặc đặt lại mật khẩu xong, quay lại Desktop App để đăng nhập.

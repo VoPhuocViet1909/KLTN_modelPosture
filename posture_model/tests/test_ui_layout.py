@@ -105,11 +105,16 @@ def main():
     if output:
         window.grab().save(str(output / "desktop-monitor-wide.png"))
     window.resize(400, 660)
+    window.set_account("ten-tai-khoan-dai@example.com")
     window.hide()
     window.show()
     app.processEvents()
     QTest.qWait(35)
     assert window.primary_alert.isVisible() and scroll.horizontalScrollBar().maximum() == 0
+    scroll.ensureWidgetVisible(window.btn_logout)
+    app.processEvents()
+    assert scroll.viewport().rect().contains(window.btn_logout.mapTo(scroll.viewport(), window.btn_logout.rect().center()))
+    scroll.verticalScrollBar().setValue(0)
     if output:
         window.grab().save(str(output / "two-active-alerts.png"))
     window.set_state(dict(active, tilt="GOOD", reminderNumbers={"NECK_TRUNK": 2}))
