@@ -9,7 +9,7 @@ Quy ước:
 - CSV: `video,t_start,t_end,label,rater`. `video` là tên file (không đường dẫn). Mỗi người chấm một file CSV riêng.
   Ghi nguyên tử (file tạm rồi đổi tên) sau mỗi lần gán nhãn, nên tắt máy giữa chừng không mất phần đã chấm và
   mở lại chấm tiếp từ đoạn chưa chấm đầu tiên.
-- Không hiển thị dự đoán của model: người chấm chấm mù.
+- Mặc định không hiển thị dự đoán của model (xem hint.py nếu bật --hint): người chấm chấm mù.
 """
 import csv
 import math

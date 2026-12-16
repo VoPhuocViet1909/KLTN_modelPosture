@@ -273,3 +273,38 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+# ---------------------------------------------------------------- gợi ý của máy (--hint)
+def _write_hint_csv(path):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("video,person,t_start,t_end,true_label,transformer,rf,rule\n")
+        f.write("a.mp4,P1,0.0,2.0,,FORWARD_HEAD,GOOD,FORWARD_HEAD\n")
+        f.write("a.mp4,P1,2.0,4.0,,NO_POSE,,\n")
+
+
+def test_hint_match_and_missing_segment():
+    from labeling.hint import NO_HINT, format_hint, load_hints
+    p = os.path.join(tmp(), "predictions.csv")
+    _write_hint_csv(p)
+    h = load_hints(p)
+    assert format_hint(h, "a.mp4", 0) == "Máy: Transformer = FORWARD_HEAD | RF = GOOD | Luật góc = FORWARD_HEAD"
+    assert format_hint(h, "a.mp4", 2.0) == NO_HINT          # NO_POSE/rỗng = thiếu
+    assert format_hint(h, "a.mp4", 4.0) == NO_HINT          # không có đoạn
+    assert format_hint(h, "b.mp4", 0.0) == NO_HINT          # video khác
+
+
+def test_hint_bad_file_and_meta():
+    from labeling.hint import HintFileError, load_hints, write_meta
+    d = tmp()
+    bad = os.path.join(d, "bad.csv")
+    open(bad, "w", encoding="utf-8").write("x,y\n1,2\n")
+    for path in (bad, os.path.join(d, "none.csv")):
+        try:
+            load_hints(path)
+            assert False
+        except HintFileError:
+            pass
+    out = os.path.join(d, "labels_A.csv")
+    m = json.load(open(write_meta(out, "A", bad), encoding="utf-8"))
+    assert m["rater"] == "A" and m["hint_shown"] is True and m["started_at"] and m["hint_file"].endswith("bad.csv")
