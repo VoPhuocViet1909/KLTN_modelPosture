@@ -7,7 +7,8 @@ Công cụ chấm tay nhãn 6 lớp theo đoạn 2 giây (A1).
 Mỗi đoạn 2 giây phát lặp. Phím: 1 GOOD · 2 FORWARD_HEAD · 3 LEAN_FORWARD · 4 SLOUCH · 5 LEAN_BACKWARD ·
 6 NECK_EXTENSION · 0 UNCLEAR (không rõ) · Space phát lại · ← → đoạn trước/sau (không đổi nhãn) · Backspace bỏ nhãn đoạn
 này · N tới đoạn chưa chấm kế tiếp. Chấm xong một đoạn là tự ghi CSV; mở lại cùng lệnh để chấm tiếp.
-Chấm mù: không hiện dự đoán của model.
+Mặc định chấm mù. Có `--hint <predictions.csv>` (từ training/a2_eval/evaluate.py) thì hiện thêm ô "Máy: ..." cho đoạn
+đang chấm, phím H ẩn/hiện, và ghi <out>.meta.json để biết người chấm có xem gợi ý.
 """
 import argparse
 import os
@@ -21,6 +22,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 
+from labeling.hint import HintFileError, format_hint, load_hints, write_meta
 from labeling.session import KEYS, LabelFileError, LabelSession
 from labeling.video import VideoError, probe, read_segment
 
@@ -34,9 +36,9 @@ def to_qimage(frame):
 
 
 class LabelWindow(QWidget):
-    def __init__(self, session, paths):
+    def __init__(self, session, paths, hints=None):
         super().__init__()
-        self.s, self.paths = session, paths                  # paths: tên video -> đường dẫn
+        self.s, self.paths, self.hints, self.hint_on = session, paths, hints, True                  # paths: tên video -> đường dẫn
         self.frames, self.fps, self.pos = [], 30.0, 0
         self.setWindowTitle(f"Chấm nhãn tư thế ({session.rater})")
         self.setFocusPolicy(Qt.StrongFocus)
@@ -50,7 +52,11 @@ class LabelWindow(QWidget):
         self.current_label = QLabel()
         help_ = QLabel(HELP + "\nSpace phát lại · ←/→ đoạn trước/sau · Backspace bỏ nhãn · N đoạn chưa chấm kế tiếp")
         help_.setWordWrap(True)
-        for w in (self.view, self.status, self.current_label, help_):
+        self.hint_label = QLabel()
+        self.hint_label.setStyleSheet("background:#fff3cd;color:#333;padding:4px")
+        self.hint_label.setWordWrap(True)
+        self.hint_label.setVisible(hints is not None)
+        for w in (self.view, self.hint_label, self.status, self.current_label, help_):
             lay.addWidget(w)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -73,6 +79,9 @@ class LabelWindow(QWidget):
         text = (f"{name}  ·  {t0:g}–{t1:g} s  ·  đã chấm {done}/{total}"
                 + ("  ·  XONG TẤT CẢ" if self.s.done else ""))
         self.status.setText(text + (f"\n{self.error}" if self.error else ""))
+        if self.hints is not None:
+            self.hint_label.setText(format_hint(self.hints, name, t0))
+            self.hint_label.setVisible(self.hint_on)
         lab = self.s.label_of()
         self.current_label.setText(f"Nhãn đoạn này: {lab}" if lab else "Nhãn đoạn này: (chưa chấm)")
 
@@ -99,6 +108,9 @@ class LabelWindow(QWidget):
         elif k == Qt.Key_Backspace:
             self.s.clear()
             self.refresh()
+        elif text.lower() == "h" and self.hints is not None:
+            self.hint_on = not self.hint_on
+            self.refresh()
         elif text.lower() == "n":
             self.s.goto_next_unlabeled()
             self.load_segment()
@@ -119,6 +131,7 @@ def main(argv=None):
     ap.add_argument("--video", nargs="+", required=True)
     ap.add_argument("--rater", required=True, help="tên/mã người chấm, mỗi người một file CSV")
     ap.add_argument("--out", default=None, help="CSV đầu ra (mặc định out/labels_<rater>.csv)")
+    ap.add_argument("--hint", default=None, help="predictions.csv của a2_eval: hiện dự đoán máy (không bắt buộc)")
     a = ap.parse_args(argv)
     out = a.out or os.path.join("out", f"labels_{a.rater}.csv")
     app = QApplication.instance() or QApplication([])
@@ -127,7 +140,15 @@ def main(argv=None):
     except (VideoError, LabelFileError, ValueError) as e:
         print("Lỗi:", e, file=sys.stderr)
         return 2
-    win = LabelWindow(session, paths)
+    hints = None
+    if a.hint:
+        try:
+            hints = load_hints(a.hint)
+            write_meta(out, session.rater, a.hint)
+        except (HintFileError, OSError) as e:
+            print("Lỗi:", e, file=sys.stderr)
+            return 2
+    win = LabelWindow(session, paths, hints)
     win.resize(900, 640)
     win.show()
     print(f"Chấm tiếp từ đoạn {session.index + 1}/{len(session.segments)}, ghi vào {out}")
