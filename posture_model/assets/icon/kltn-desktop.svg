@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- kltn-desktop: người ngồi nhìn nghiêng, cột sống thẳng + camera nhỏ giám sát. Nền trong suốt, không chữ. -->
+  <!-- ghế: lưng ghế + mặt ghế -->
+  <path d="M10 30V54M10 50H38" fill="none" stroke="#1c5cab" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- người: đầu, cột sống thẳng, đùi, cẳng chân -->
+  <circle cx="22" cy="12" r="7" fill="#256abf"/>
+  <path d="M22 23V43H40V57" fill="none" stroke="#256abf" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- camera giám sát, ống kính hướng về người -->
+  <rect x="45" y="8" width="15" height="11" rx="2.5" fill="#0ca30c"/>
+  <path d="M45 11L39 8.5V18.5L45 16Z" fill="#0ca30c"/>
+</svg>

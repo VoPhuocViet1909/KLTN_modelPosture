@@ -10,7 +10,7 @@ không coi kế hoạch này là bản sao của tài liệu còn thiếu đó.
 
 ## Trải nghiệm sử dụng
 
-1. Mở `PostureMonitor.exe` bằng nhấp đúp, không có cửa sổ CMD.
+1. Mở `kltn-desktop.exe` bằng nhấp đúp, không có cửa sổ CMD.
 2. Lần đầu: chọn camera hông và camera trước (hoặc tắt camera trước), bấm **Kiểm tra hình**.
    Đặt camera hông nhìn ngang tai–vai–hông; camera trước thấy hai vai. Ảnh kiểm tra chỉ nằm trong RAM.
 3. Nhập địa chỉ backend một lần, **Lưu và tiếp tục**. Thiết lập cục bộ được Windows nhớ cho tài khoản hiện tại.
@@ -29,7 +29,7 @@ không coi kế hoạch này là bản sao của tài liệu còn thiếu đó.
 | 3 | Hoàn thiện thiết lập và phục hồi lỗi | Đã bổ sung báo lỗi mở/mất hình cả hai camera, nút Kết nối lại / chọn camera dùng lại setup, giữ đăng nhập/outbox và hiệu chỉnh lại; kiểm giả lập đạt (chi tiết dưới). Còn kiểm rút/cắm thật, camera bận/mất quyền và driver treo. Hiện chọn số 0–99 và kiểm bằng ảnh; chỉ thêm tên thiết bị/tự tìm nếu thử người dùng cho thấy cần. |
 | 4 | Rà cảnh báo (GĐ 4) và cài đặt (GĐ 6) | Banner/toast/sound/popup đã có mã. Kiểm thực từng mức, không phát dồn; kiểm giới hạn nhắc, tạm dừng, khả năng dùng bàn phím và độ hiển thị ở DPI 125–150%. Ngưỡng cảnh báo vẫn quản lý trên web, tránh thêm nguồn cấu hình cạnh tranh. GĐ 5 thiết lập lần đầu mới được bổ sung trong phần việc hiện tại. |
 | 5 | Kiểm độ ổn định S1–S6 | Theo checklist backend: mất mạng thật/gửi bù, bỏ lỡ config/reconnect, TTL 900 giây thật, camera trước, hai máy/LAN, soak/FPS/latency/CPU/RAM. Giữ ID khi gửi lại; không mất hoặc lẫn dữ liệu tài khoản. Chưa chạy trong phần việc này. |
-| 6 | Bản phát hành cho máy khác | Dùng cả thư mục portable `dist/PostureMonitor`, chạy trên Windows chưa cài Python và đường dẫn có dấu/khoảng trắng. Kiểm ONNX/MediaPipe, Qt, keyring và quyền ghi dữ liệu. Sau đó mới làm bộ cài/shortcut/uninstall; chuyển dữ liệu người dùng vào AppData trước khi cài vào Program Files. Chưa chứng nhận máy sạch. |
+| 6 | Bản phát hành cho máy khác | Dùng cả thư mục portable `dist/kltn-desktop`, chạy trên Windows chưa cài Python và đường dẫn có dấu/khoảng trắng. Kiểm ONNX/MediaPipe, Qt, keyring và quyền ghi dữ liệu. Sau đó mới làm bộ cài/shortcut/uninstall; chuyển dữ liệu người dùng vào AppData trước khi cài vào Program Files. Chưa chứng nhận máy sạch. |
 | 7 | Tích hợp và bàn giao | Web/desktop cùng tài khoản thấy đúng cảnh báo, lịch sử và cấu hình. Chốt các câu hỏi `CALIBRATING`/độ trễ BAD, org ngưng và config override với chủ API. Sau nghiệm thu mới đánh dấu hoàn tất, ghi commit + bằng chứng vào tiến độ chung. |
 
 ## Phạm vi bản đầu
