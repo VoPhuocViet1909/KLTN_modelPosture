@@ -28,7 +28,7 @@
   "calib_min_trunk_deg": -20.0,
   "calib_still_deg": 5.0,
   "calib_front_ratio": 0.5,
-  "api_base_url": null,
+  "api_base_url": "https://d35h7zkktdd9co.cloudfront.net",
   "api_token": null,
   "batch_interval_sec": 5,
   "batch_max": 100,
