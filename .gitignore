@@ -24,6 +24,7 @@ posture_model/iot_config.json.tmp
 posture_model/build/
 posture_model/dist/
 *.spec
+!posture_model/kltn-desktop.spec
 
 # Kết quả kiểm thử tải / báo cáo contract
 api_handover/load_*.csv

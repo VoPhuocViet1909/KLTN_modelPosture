@@ -27,13 +27,14 @@ from engine import APP_DIR, EngineOptions, PostureEngine, load_config
 from health_tips import HealthTips
 from iot_notifier import IotNotifier
 from ui import icons
+from ui.app_icon import app_icon
 from ui.bridge import EngineBridge, EngineThread, QtNotifier, Task
 from ui.camera_view import CameraView
 from ui.main_window import MainWindow
 from ui.survey_card import SurveyCard
 from ui.theme import apply_theme
 from ui.tokens import alert_info, color, status_color
-from ui.tray import TrayController, make_icon
+from ui.tray import TrayController
 
 
 class AlertDialog(QDialog):
@@ -135,7 +136,7 @@ class AppController(QObject):
         self.notifier = QtNotifier(self.cfg)
         self.notifier.tips = HealthTips(os.path.join(APP_DIR, 'out', 'health_kb_cache.json'))   # cache offline; đồng bộ khi đăng nhập
         self.iot = IotNotifier(iot_config.load(), app_cfg=self.cfg)    # luôn tạo để bật/tắt trong thiết lập có hiệu lực ngay
-        self.window.setWindowIcon(make_icon("GOOD"))
+        self.window.setWindowIcon(app_icon())
 
         b = self.bridge
         b.state.connect(self._on_state)

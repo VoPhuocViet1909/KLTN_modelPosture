@@ -19,13 +19,13 @@ $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 function Check-Version([string]$expected) {
     $launcher = Join-Path $root 'Posture Monitor.cmd'
     $release = Join-Path (Join-Path $root 'releases') $expected
-    $target = Join-Path $release 'PostureMonitor.exe'
+    $target = Join-Path $release 'kltn-desktop.exe'
     if ([IO.File]::ReadAllText((Join-Path $release 'posture-data.path')).Trim() -ne $data) { throw 'Incorrect runtime data path.' }
     Start-Process -FilePath $launcher -WorkingDirectory $root
     $deadline = (Get-Date).AddSeconds(15)
     do {
         Start-Sleep -Milliseconds 250
-        $running = Get-Process -Name PostureMonitor -ErrorAction SilentlyContinue | Where-Object Path -eq $target
+        $running = Get-Process -Name kltn-desktop -ErrorAction SilentlyContinue | Where-Object Path -eq $target
     } until ($running -or (Get-Date) -gt $deadline)
     $process = $running | Select-Object -First 1
     if (!$process) { throw 'The launcher did not start the expected release.' }

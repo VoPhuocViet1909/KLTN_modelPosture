@@ -32,7 +32,7 @@ Phím `q` để thoát, `c` để hiệu chỉnh lại. Khi hiệu chỉnh, ng�
 | `app_config.py` | Đọc `app_config.json`, tự nạp lại khi file đổi (khoảng 2 giây) |
 | `realtime_app.py` | Ghép tất cả lại |
 | `tests/test_alerts.py` | 10 test cho logic cảnh báo: `python tests/test_alerts.py` |
-| `build_exe.bat` | Đóng gói bằng PyInstaller thành `dist\PostureMonitor\PostureMonitor.exe` |
+| `build_exe.bat` | Đóng gói bằng PyInstaller thành `dist\kltn-desktop\kltn-desktop.exe` (tùy chọn ở `kltn-desktop.spec`, icon từ `scripts/make_icon.py`) |
 
 ## Cấu hình (`app_config.json`, sửa khi app đang chạy được)
 

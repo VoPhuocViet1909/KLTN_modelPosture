@@ -15,10 +15,10 @@ $tempLauncher = $null
 try {
     $release = Join-Path (Join-Path $root 'releases') $Version
     $launcher = Join-Path $root 'Posture Monitor.cmd'
-    if (Get-Process -Name PostureMonitor -ErrorAction SilentlyContinue) { throw 'Close Posture Monitor before switching versions.' }
+    if (Get-Process -Name kltn-desktop,PostureMonitor -ErrorAction SilentlyContinue) { throw 'Close Posture Monitor before switching versions.' }
     if (!$Activate) {
         $source = (Resolve-Path -LiteralPath $Package).Path
-        foreach ($file in @('PostureMonitor.exe','_internal','release-layout-v1')) {
+        foreach ($file in @('kltn-desktop.exe','_internal','release-layout-v1')) {
             if (!(Test-Path -LiteralPath (Join-Path $source $file))) { throw "Incomplete release: $file" }
         }
         foreach ($file in @('out','app_config.json','iot_config.json','posture-data.path')) {
@@ -39,20 +39,24 @@ try {
         [IO.Directory]::CreateDirectory((Split-Path $release)) | Out-Null
         $staging = Join-Path (Split-Path $release) ([guid]::NewGuid().ToString())
         [IO.Directory]::CreateDirectory($staging) | Out-Null
-        foreach ($file in @('PostureMonitor.exe','_internal','release-layout-v1')) {
+        foreach ($file in @('kltn-desktop.exe','_internal','release-layout-v1')) {
             Copy-Item -LiteralPath (Join-Path $source $file) -Destination $staging -Recurse
         }
         [IO.File]::WriteAllText((Join-Path $staging 'posture-data.path'), $DataDir)
         [IO.Directory]::Move($staging, $release)
         $staging = $null
     }
-    $target = Join-Path $release 'PostureMonitor.exe'
+    $exe = 'kltn-desktop.exe'
+    if (!(Test-Path -LiteralPath (Join-Path $release $exe)) -and (Test-Path -LiteralPath (Join-Path $release 'PostureMonitor.exe'))) {
+        $exe = 'PostureMonitor.exe'                        # release installed before the rename: rollback still works
+    }
+    $target = Join-Path $release $exe
     if (!(Test-Path -LiteralPath $target -PathType Leaf)) { throw 'Version is not installed.' }
     $working = [IO.File]::ReadAllText((Join-Path $release 'posture-data.path')).Trim()
     if (!(Test-Path -LiteralPath $working -PathType Container)) { throw 'User data directory is unavailable.' }
     $tempLauncher = Join-Path $root ("switch-" + [guid]::NewGuid() + '.cmd')
     $lines = @('@echo off', "rem release $Version", 'setlocal DisableDelayedExpansion',
-               ('start "" "%~dp0releases\' + $Version + '\PostureMonitor.exe"'))
+               ('start "" "%~dp0releases\' + $Version + '\' + $exe + '"'))
     [IO.File]::WriteAllLines($tempLauncher, $lines, [Text.Encoding]::ASCII)
     if ([IO.File]::Exists($launcher)) {
         $backup = Join-Path $root ("previous-" + [guid]::NewGuid() + '.cmd')

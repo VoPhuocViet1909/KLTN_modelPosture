@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PySide6.QtWidgets import QApplication
 
 from engine import APP_DIR, EngineOptions
+from ui.app_icon import app_icon, set_windows_app_id
 from ui.controller import AppController
 from ui.camera_setup import CameraSetupDialog
 from ui.setup_view import preferences
@@ -42,8 +43,10 @@ def parse_args(argv=None):
 
 def main(argv=None):
     a = parse_args(argv)
+    set_windows_app_id()                                   # trước QApplication: taskbar hiện icon app, không phải icon Python
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Posture Monitor")
+    app.setWindowIcon(app_icon())                          # mọi cửa sổ (thiết lập camera, đăng nhập, chính)
     app.setQuitOnLastWindowClosed(False)
     settings = preferences()
     configured = settings.value("configured", False, type=bool)

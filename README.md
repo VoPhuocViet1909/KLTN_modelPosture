@@ -22,7 +22,7 @@ Nhánh `feat/shoulder-elevation`: nhánh vai thêm đặc trưng `shoulder_raise
 
 ## Desktop App
 
-Mở bằng nhấp đúp `MoUngDung.vbs`, hoặc `posture_model/dist/PostureMonitor/PostureMonitor.exe`
+Mở bằng nhấp đúp `MoUngDung.vbs`, hoặc `posture_model/dist/kltn-desktop/kltn-desktop.exe`
 khi đã build. Lần đầu chọn và kiểm tra hình từ camera hông, sau đó thêm hoặc bỏ qua camera trước.
 Ngồi thẳng theo hướng dẫn hiệu chỉnh để bắt đầu theo dõi tại máy. Những lần sau app dùng camera đã lưu.
 Chọn **Thiết lập lại camera** khi đổi máy hoặc chỗ ngồi. Máy chủ, chia sẻ hình, IoT và nghiên cứu nằm trong **Cài đặt**.

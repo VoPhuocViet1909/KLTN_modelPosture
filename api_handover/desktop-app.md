@@ -6,7 +6,7 @@ Tiến độ ghi ở `DoAnTotNghiep_BE/.codex/skills/kltn-project/SKILL.md`. Kh�
 ## Chạy
 
 Người dùng: nhấp đúp **`MoUngDung.vbs`** ở gốc repo (dùng venv local), hoặc mở
-**`posture_model/dist/PostureMonitor/PostureMonitor.exe`** sau khi đóng gói; giữ nguyên cả thư mục portable.
+**`posture_model/dist/kltn-desktop/kltn-desktop.exe`** sau khi đóng gói; giữ nguyên cả thư mục portable.
 Không cần nhập tham số mỗi lần. Lần đầu app hiện **Thiết lập camera / máy chủ**: chọn số webcam,
 bấm **Kiểm tra hình**, lưu; app nhớ bằng QSettings của tài khoản Windows. Camera trước `-1` là tắt.
 Đổi camera bằng nút thiết lập ngay trong app; đổi máy chủ cần đăng xuất trước.
@@ -324,8 +324,8 @@ Thêm trường tùy chọn `postureClass` (enum 6 giá trị trên, bỏ qua n�
 Gói mới có file release-layout-v1. Đóng ứng dụng rồi chạy trong PowerShell:
 
 ```powershell
-./release/Install-PostureMonitor.ps1 -Package ./posture_model/dist/PostureMonitor -Version 1.0
-./release/Install-PostureMonitor.ps1 -Package ./new-package/PostureMonitor -Version 1.1
+./release/Install-PostureMonitor.ps1 -Package ./posture_model/dist/kltn-desktop -Version 1.0
+./release/Install-PostureMonitor.ps1 -Package ./new-package/kltn-desktop -Version 1.1
 ./release/Install-PostureMonitor.ps1 -Activate -Version 1.0
 ```
 
